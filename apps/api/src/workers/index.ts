@@ -52,6 +52,15 @@ export async function runJob(s: Services, job: Job) {
   }
 }
 
+/** For hosts with no always-on server: runs the jobs whose time has come. The claim lets only one copy of the server run each. */
+export async function runDueJobs(s: Services) {
+  await Promise.all(JOBS.map(async (job) => {
+    const claimed = await s.db.query(`insert into source_status(key, name, kind, homepage, claimed_at) values ($1,$2,$3,$4,now()) on conflict (key) do update set claimed_at=now()
+      where source_status.claimed_at is null or source_status.claimed_at < now() - make_interval(secs => $5) returning key`, [job.key, job.name, job.kind, job.homepage, job.everyMs / 1000])
+    if (claimed.length) await runJob(s, job)
+  }))
+}
+
 /** Runs every job once, then on its own interval. A slow run delays the next one instead of overlapping it. */
 export function startWorkers(s: Services) {
   const timers = new Set<NodeJS.Timeout>()

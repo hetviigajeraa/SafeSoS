@@ -24,7 +24,7 @@ export function createApp(s: Services, auth: Auth, o = { rateLimits: true }) {
   // These routes set their own body limit after authentication.
   const ownLimit = (p: string) => p === '/api/v1/datasets/import' || /^\/api\/v1\/vision\/sessions\/[^/]+\/(turns|sos)$/.test(p)
   app.use((req, res, next) => (ownLimit(req.path) ? next() : json(req, res, next)))
-  if (web) serveWeb(app)
+  if (web && !process.env.SAFESOS_SERVERLESS) serveWeb(app)     // Vercel serves the website's files itself
   app.use('/api/v1', publicRoutes(s, auth, limit))
   app.use('/api/v1', requireUser(s.db, auth), privateRoutes(s, limit))
   app.use(() => { throw new HttpError(404, 'NOT_FOUND', 'There is nothing at this address.') })

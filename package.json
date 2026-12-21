@@ -3,11 +3,17 @@
   "private": true,
   "version": "1.0.0",
   "type": "module",
-  "engines": { "node": ">=22" },
-  "workspaces": ["apps/*", "packages/*"],
+  "engines": {
+    "node": ">=22"
+  },
+  "workspaces": [
+    "apps/*",
+    "packages/*"
+  ],
   "scripts": {
     "dev": "concurrently -k -n api,web -c green,cyan \"npm run dev -w @safesos/api\" \"npm run dev -w @safesos/web\"",
     "build": "npm run build -w @safesos/web",
+    "build:vercel": "npm run build && tsx apps/api/build-vercel.ts",
     "typecheck": "tsc -p apps/api && tsc -p apps/web && tsc -p tests",
     "lint": "oxlint apps packages tests --deny-warnings",
     "test": "vitest run",
@@ -33,6 +39,7 @@
     "@types/supertest": "^7.2.1",
     "@vitejs/plugin-react": "^6.3.1",
     "concurrently": "^10.1.0",
+    "esbuild": "^0.28.2",
     "fake-indexeddb": "^6.2.9",
     "jsdom": "^31.3.0",
     "oxlint": "^1.0.0",

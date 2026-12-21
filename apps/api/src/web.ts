@@ -3,20 +3,14 @@ import path from 'node:path'
 import express, { type Express } from 'express'
 import helmet from 'helmet'
 import { env, mode, ROOT } from './config/env.ts'
+import { cspDirectives, PERMISSIONS } from './csp.ts'
 
 const DIST = path.join(ROOT, 'apps/web/dist')
 
 /** Online, one service hosts the API and the website, so there is one address and no cross-origin setup. */
 export function webHeaders(app: Express) {
-  const maps = ['https://tiles.openfreemap.org', 'https://s3.amazonaws.com'], supabase = mode === 'supabase' ? [env.SUPABASE_URL!, env.SUPABASE_URL!.replace(/^http/, 'ws')] : []
-  app.use(helmet({
-    crossOriginResourcePolicy: { policy: 'same-site' },
-    contentSecurityPolicy: { directives: {
-      defaultSrc: ["'self'"], scriptSrc: ["'self'"], workerSrc: ["'self'", 'blob:'], styleSrc: ["'self'", "'unsafe-inline'"], fontSrc: ["'self'", 'data:'],
-      imgSrc: ["'self'", 'data:', 'blob:', ...maps], mediaSrc: ["'self'", 'blob:'], connectSrc: ["'self'", ...maps, ...supabase], frameAncestors: ["'none'"], upgradeInsecureRequests: null,
-    } },
-  }))
-  app.use((_q, r, next) => { r.setHeader('Permissions-Policy', 'camera=(self), microphone=(self), geolocation=(self)'); next() })
+  app.use(helmet({ crossOriginResourcePolicy: { policy: 'same-site' }, contentSecurityPolicy: { useDefaults: false, directives: cspDirectives(mode === 'supabase' ? env.SUPABASE_URL : undefined) } }))
+  app.use((_q, r, next) => { r.setHeader('Permissions-Policy', PERMISSIONS); next() })
 }
 
 export function serveWeb(app: Express) {

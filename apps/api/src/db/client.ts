@@ -25,7 +25,7 @@ function withUser(db: Pick<Db, 'tx'>): Db['asUser'] {
 
 async function openPg(url: string): Promise<Db> {
   const { default: pg } = await import('pg')
-  const pool = new pg.Pool({ connectionString: url, max: 7, onConnect: (c: { query(q: string): Promise<unknown> }) => c.query(`set search_path to ${PATH}`), ssl: /localhost|127\.0\.0\.1/.test(url) ? false : (process.env.DATABASE_CA_CERT ? { ca: process.env.DATABASE_CA_CERT.replace(/\\n/g, '\n') } : { rejectUnauthorized: false }) })
+  const pool = new pg.Pool({ connectionString: url, max: process.env.SAFESOS_SERVERLESS ? 3 : 7, idleTimeoutMillis: process.env.SAFESOS_SERVERLESS ? 5000 : 30_000, connectionTimeoutMillis: 15_000, onConnect: (c: { query(q: string): Promise<unknown> }) => c.query(`set search_path to ${PATH}`), ssl: /localhost|127\.0\.0\.1/.test(url) ? false : (process.env.DATABASE_CA_CERT ? { ca: process.env.DATABASE_CA_CERT.replace(/\\n/g, '\n') } : { rejectUnauthorized: false }) })
   // Without this listener, a connection dropped by the database would stop the whole server.
   pool.on('error', (err) => log.warn('database connection dropped', { err }))
   const db: Db = {
