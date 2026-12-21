@@ -1,0 +1,15 @@
+{
+  "name": "@safesos/shared",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "main": "src/index.ts",
+  "types": "src/index.ts",
+  "exports": {
+    ".": "./src/index.ts",
+    "./safety": "./src/safety.ts",
+    "./navigation": "./src/navigation.ts",
+    "./vision": "./src/vision.ts",
+    "./broadcast": "./src/broadcast.ts"
+  }
+}

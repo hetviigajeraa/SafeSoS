@@ -1,0 +1,29 @@
+{
+  "name": "@safesos/api",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "tsx watch --env-file-if-exists=.env src/server.ts",
+    "start": "tsx --env-file-if-exists=.env src/server.ts",
+    "ai:check": "tsx --env-file-if-exists=.env src/cli.ts ai-check",
+    "migrate": "tsx --env-file-if-exists=.env src/cli.ts migrate",
+    "seed": "tsx --env-file-if-exists=.env src/cli.ts seed",
+    "grant": "tsx --env-file-if-exists=.env src/cli.ts grant",
+    "online": "tsx --env-file=.env.online src/cli.ts --online",
+    "reset": "tsx --env-file-if-exists=.env src/cli.ts reset"
+  },
+  "dependencies": {
+    "@electric-sql/pglite": "^0.6.3",
+    "@electric-sql/pglite-postgis": "^0.3.3",
+    "@google/genai": "^3.12.0",
+    "cors": "^2.8.6",
+    "express": "^5.3.0",
+    "express-rate-limit": "^8.7.6",
+    "helmet": "^9.0.0",
+    "jose": "^6.3.1",
+    "pg": "^8.23.1",
+    "tsx": "^4.23.16",
+    "zod": "^4.6.7"
+  }
+}

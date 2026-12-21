@@ -1,0 +1,20 @@
+# One Render web service runs the API, the background jobs and the website.
+# Secrets are typed into Render, never into this file. See "Put it online" in README.md.
+services:
+  - type: web
+    name: safesos
+    runtime: node
+    plan: free
+    region: singapore
+    buildCommand: npm ci --include=dev && npm run build
+    startCommand: npm run start -w @safesos/api
+    healthCheckPath: /api/v1/health
+    envVars:
+      - { key: NODE_VERSION, value: "24" }
+      - { key: NODE_ENV, value: production }
+      - { key: TRUST_PROXY, value: "1" }
+      - { key: DATABASE_URL, sync: false }
+      - { key: SUPABASE_URL, sync: false }
+      - { key: SUPABASE_ANON_KEY, sync: false }
+      - { key: GEMINI_API_KEY, sync: false }
+      - { key: BROADCAST_SIGNING_KEY, sync: false }

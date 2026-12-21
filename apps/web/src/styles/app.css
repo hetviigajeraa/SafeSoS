@@ -1,0 +1,127 @@
+@import 'tailwindcss';
+@import '@fontsource-variable/geist';
+@import '@fontsource-variable/inter';
+@import '@fontsource-variable/geist-mono';
+@import 'leaflet/dist/leaflet.css';
+
+/* ------------------------------------------------------------------ tokens */
+@theme {
+  --color-*: initial;
+  --color-transparent: transparent;
+  --color-white: #fff;
+  --color-black: #000;
+  --color-bg: #101512;
+  --color-bg2: #131b16;
+  --color-surface: #19231c;
+  --color-raised: #202b23;
+  --color-line: rgb(230 240 230 / 0.1);
+  --color-line2: rgb(230 240 230 / 0.2);
+  --color-ink: #f1f3ef;
+  --color-dim: #a3ada5;
+  --color-faint: #828e85;        /* lighter than the brief's #69756c, which fails 4.5:1 on the background */
+  --color-accent: #a5e5b1;
+  --color-accent-dark: #315b3d;
+  --color-critical: #e65c55;
+  --color-high: #f07848;
+  --color-moderate: #e5c66b;
+  --color-low: #83b9a0;
+  --color-water: #6fb6d6;
+
+  --font-display: 'Geist Variable', system-ui, sans-serif;
+  --font-sans: 'Inter Variable', system-ui, sans-serif;
+  --font-mono: 'Geist Mono Variable', ui-monospace, monospace;
+
+  --radius-sm: 6px; --radius-md: 9px; --radius-lg: 12px; --radius-xl: 16px;
+  --shadow-float: 0 18px 50px -12px rgb(0 0 0 / 0.6), 0 2px 8px rgb(0 0 0 / 0.3);
+  --ease-out: cubic-bezier(0.2, 0.75, 0.2, 1);
+  --breakpoint-3xl: 104rem;
+  --animate-shimmer: shimmer 1.6s linear infinite;
+  @keyframes shimmer { to { background-position: -200% 0; } }
+}
+:root { --z-map-ui: 500; --z-nav: 700; --z-toast: 1200; --dur: 0.22s; }
+
+@layer base {
+  * { border-color: var(--color-line); }
+  html { color-scheme: dark; background: var(--color-bg); -webkit-tap-highlight-color: transparent; }
+  body { margin: 0; font-family: var(--font-sans); font-size: 14px; line-height: 1.5; color: var(--color-ink); -webkit-font-smoothing: antialiased; overflow-x: hidden; }
+  :lang(hi), :lang(mr) { line-height: 1.7; }
+  h1, h2, h3 { font-family: var(--font-display); font-weight: 400; letter-spacing: -0.015em; text-wrap: balance; }
+  button, summary, [role='tab'], select { cursor: pointer; }
+  button:disabled { cursor: not-allowed; }
+  :focus-visible { outline: 2px solid var(--color-accent); outline-offset: 2px; }
+  ::selection { background: rgb(165 229 177 / 0.3); }
+  * { scrollbar-width: thin; scrollbar-color: rgb(230 240 230 / 0.18) transparent; }
+}
+
+@utility num { font-family: var(--font-mono); font-variant-numeric: tabular-nums; letter-spacing: -0.02em; }
+@utility figure { font-family: var(--font-display); font-variant-numeric: tabular-nums; font-weight: 300; letter-spacing: -0.035em; line-height: 1; }
+/* The two-tone light headline from the reference: first line bright, second line receding. */
+@utility headline { font-family: var(--font-display); font-weight: 300; letter-spacing: -0.035em; line-height: 1.04; }
+@utility panel { background: linear-gradient(180deg, rgb(32 43 35 / 0.75), rgb(25 35 28 / 0.75)); border-radius: var(--radius-lg); }
+
+/* ----------------------------------------------------------------- ambient */
+/* Coloured light behind the workspace frame, taken from the reference film. It only ever animates transform. */
+.ambient { position: fixed; inset: -20%; z-index: -1; pointer-events: none; transition: filter 1.2s; background:
+  radial-gradient(46% 52% at 8% 82%, #7d8c45 0%, transparent 70%), radial-gradient(40% 50% at 92% 96%, #b0733c 0%, transparent 68%),
+  radial-gradient(48% 46% at 4% 38%, #4c7d59 0%, transparent 70%), radial-gradient(60% 60% at 82% 6%, #18303c 0%, transparent 72%), #16241f; }
+.crisis .ambient { background:
+  radial-gradient(50% 56% at 6% 88%, #8c3a2c 0%, transparent 70%), radial-gradient(44% 54% at 94% 92%, #a3442f 0%, transparent 68%),
+  radial-gradient(48% 46% at 2% 30%, #5b3a2c 0%, transparent 70%), radial-gradient(60% 60% at 84% 4%, #3a2320 0%, transparent 72%), #201613; }
+@media (prefers-reduced-motion: no-preference) { .ambient { animation: drift 38s ease-in-out infinite alternate; } }
+@keyframes drift { to { transform: translate3d(4%, -3%, 0) rotate(4deg) scale(1.06); } }
+.frame { background: linear-gradient(140deg, rgb(20 27 22 / 0.97), rgb(16 21 18 / 0.985)); transition: box-shadow 0.8s; }
+.crisis .frame { box-shadow: inset 0 0 0 1px rgb(230 92 85 / 0.55), inset 0 0 120px rgb(230 92 85 / 0.07); }
+
+.skeleton { border-radius: 8px; background: linear-gradient(90deg, rgb(230 240 230 / 0.045) 25%, rgb(230 240 230 / 0.1) 50%, rgb(230 240 230 / 0.045) 75%) 0 0 / 200% 100%; animation: var(--animate-shimmer); }
+
+/* ----------------------------------------------------------------- dialogs */
+/* Native element: focus trapping, Escape and inertness come from the browser. */
+dialog { color: inherit; border: 0; padding: 0; margin: auto; background: none; max-width: none; max-height: none; }
+dialog::backdrop { background: rgb(8 11 9 / 0.62); opacity: 0; transition: opacity 0.22s, display 0.22s allow-discrete, overlay 0.22s allow-discrete; }
+dialog[open]::backdrop { opacity: 1; }
+dialog { opacity: 0; transform: translateY(14px); transition: opacity 0.22s, transform 0.34s var(--ease-out), display 0.34s allow-discrete, overlay 0.34s allow-discrete; }
+dialog[open] { opacity: 1; transform: none; }
+dialog.side { margin: 0 0 0 auto; height: 100dvh; transform: translateX(56px); }
+dialog.side[open] { transform: none; }
+@media (max-width: 639px) { dialog.modal { margin: auto auto 0; transform: translateY(40%); } dialog.modal[open] { transform: none; } }
+@starting-style { dialog[open] { opacity: 0; transform: translateY(14px); } dialog.side[open] { transform: translateX(56px); } dialog[open]::backdrop { opacity: 0; } }
+
+/* ----------------------------------------------------------------- leaflet */
+.leaflet-container { background: #0c1a24; font: inherit; outline-offset: -3px; }
+.leaflet-container .leaflet-control-attribution { background: rgb(16 21 18 / 0.72); color: #b4bcb5; font-size: 10px; padding: 2px 8px; border-top-left-radius: 8px; }
+.leaflet-container .leaflet-control-attribution a { color: #d5dbd5; }
+.leaflet-tooltip.tip { background: #101512; color: var(--color-ink); border: 1px solid var(--color-line2); border-radius: 8px; padding: 6px 10px; font-size: 12px; box-shadow: 0 8px 24px rgb(0 0 0 / 0.4); white-space: normal; width: max-content; max-width: 240px; }
+.leaflet-tooltip.tip::before { display: none; }
+.leaflet-marker-icon:focus-visible { outline: 2px solid var(--color-ink); outline-offset: 3px; border-radius: 99px; }
+/* The street map can take seconds on a first visit. Until it has drawn, say so instead of showing an empty dark box. */
+.leaflet-container:has(.leaflet-base-pane):not(.base-ready)::after { content: 'Loading streets'; position: absolute; left: 50%; bottom: 14px; transform: translateX(-50%); z-index: 450; pointer-events: none; font-size: 11px; color: var(--color-dim); background: rgb(16 21 18 / 0.8); padding: 3px 10px; border-radius: 99px; }
+.leaflet-base-pane canvas { opacity: 0; transition: opacity 0.6s; } .base-ready .leaflet-base-pane canvas { opacity: 1; }
+.surface-img { transition: opacity 0.7s; mix-blend-mode: normal; }
+
+/* Incident pin: a white disc with a coloured glyph inside a soft halo, as in the reference. */
+.mk { position: relative; display: grid; place-items: center; width: 100%; height: 100%; border-radius: 99px; color: var(--c); transition: transform 0.2s var(--ease-out); animation: pop 0.45s var(--ease-out) backwards; }
+@keyframes pop { from { transform: scale(0.2); opacity: 0; } }
+.mk::before { content: ''; position: absolute; inset: 0; border-radius: 99px; background: #fbfcfa; box-shadow: 0 0 0 7px color-mix(in srgb, var(--c) 42%, transparent), 0 4px 14px rgb(0 0 0 / 0.45); }
+.mk svg { position: relative; width: 58%; height: 58%; stroke-width: 2.4; }
+.mk:hover { transform: scale(1.12); }
+.mk.on { transform: scale(1.2); } .mk.on::before { box-shadow: 0 0 0 3px var(--c), 0 0 0 5px #fbfcfa, 0 6px 20px rgb(0 0 0 / 0.55); }
+.mk.live::after { content: ''; position: absolute; inset: -7px; border-radius: 99px; border: 2px solid var(--c); animation: ping 2.4s var(--ease-out) infinite; }
+@keyframes ping { from { transform: scale(0.8); opacity: 0.8; } to { transform: scale(1.8); opacity: 0; } }
+.mk.sq { border-radius: 9px; color: #101512; } .mk.sq::before { border-radius: 9px; background: var(--c); box-shadow: 0 0 0 2px rgb(16 21 18 / 0.75), 0 3px 10px rgb(0 0 0 / 0.4); }
+.mk .p { position: absolute; right: -9px; top: -9px; font: 600 9px/15px var(--font-mono); background: #101512; color: #f1f3ef; padding: 0 4px; border-radius: 5px; }
+.me-dot { width: 100%; height: 100%; border-radius: 99px; background: #6fb6d6; border: 3px solid #fbfcfa; box-shadow: 0 0 0 8px rgb(111 182 214 / 0.28); }
+.rpt { display: grid; place-items: center; width: 100%; height: 100%; border-radius: 99px; background: #f0a35e; color: #1b0b0a; font: 700 12px/1 system-ui, sans-serif; border: 2px dashed #1b0b0a; box-shadow: 0 2px 6px rgb(0 0 0 / 0.5); }
+.rpt.blk { background: #e65c55; border-style: solid; font-size: 15px; }
+.route-line { stroke-dasharray: 1; stroke-dashoffset: 1; animation: draw 1.4s var(--ease-out) forwards; }
+/* Vision: the bars move while SafeSOS speaks. */
+.wv.speaking span { height: 5px; animation: talk 0.7s ease-in-out infinite alternate; }
+@keyframes talk { to { height: 22px; } }
+@keyframes draw { to { stroke-dashoffset: 0; } }
+
+@media (prefers-reduced-motion: reduce) {
+  .mk, .mk.live::after, .skeleton { animation: none; }
+  .route-line { animation: none; stroke-dasharray: none; stroke-dashoffset: 0; }
+  *, ::before, ::after { transition-duration: 0.01ms !important; }
+}
+.recharts-surface:focus { outline: none; }
+input[type='range'] { accent-color: var(--color-accent); }

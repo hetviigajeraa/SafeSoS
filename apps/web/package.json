@@ -1,0 +1,33 @@
+{
+  "name": "@safesos/web",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite --port 5190 --strictPort",
+    "build": "vite build",
+    "preview": "vite preview --port 4180 --strictPort"
+  },
+  "dependencies": {
+    "@fontsource-variable/geist": "^5.3.1",
+    "@fontsource-variable/geist-mono": "^5.3.1",
+    "@fontsource-variable/inter": "^5.3.2",
+    "@hookform/resolvers": "^7.0.24",
+    "@maplibre/maplibre-gl-leaflet": "^0.1.4",
+    "@supabase/supabase-js": "^2.120.1",
+    "@tanstack/react-query": "^5.108.9",
+    "idb": "^8.0.4",
+    "leaflet": "^1.9.4",
+    "lucide-react": "^1.94.0",
+    "maplibre-gl": "^5.24.2",
+    "motion": "^15.0.3",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "react-hook-form": "^7.94.0",
+    "react-leaflet": "^5.0.0",
+    "react-router": "^8.5.5",
+    "recharts": "^3.11.3",
+    "zod": "^4.6.7",
+    "zustand": "^5.1.0"
+  }
+}
