@@ -1,14 +1,30 @@
 # SafeSOS
 
-An AI-assisted emergency platform for floods and other disasters, built around Bandra, Mumbai. A citizen asks for help, agents assess the report and propose a response, an officer decides, and a responder is sent.
+An AI-assisted emergency platform for floods and other disasters. A citizen asks for help, agents assess the report and propose a response, an officer decides, and a responder is sent.
+
+[Live site](https://safesos.pages.dev/)
+
+![SafeSOS home page](docs/screenshots/home.webp)
 
 **The main rule: agents propose, people decide.** No responder is sent, no group of reports is escalated and no public message goes out until an officer approves it.
+
+| Command centre during a practice drill | Approvals |
+|---|---|
+| ![Command centre](docs/screenshots/command-overview.webp) | ![Approvals](docs/screenshots/command-approvals.webp) |
+
+| Escape plan | Voice SOS |
+|---|---|
+| <img src="docs/screenshots/citizen-escape-plan-mobile.webp" alt="Walking route to a shelter" width="240"> | <img src="docs/screenshots/citizen-sos-mobile.webp" alt="Send an SOS by voice" width="240"> |
+
+## The problem
+
+In a flood, reports arrive faster than people can read them, several describe the same place, and the network drops when it is needed most. Automation can sort that quickly, but it should not be the one deciding who gets a boat.
 
 ## What it does
 
 | For | Main features |
 |---|---|
-| **Citizens** | SOS that works offline, walking routes to shelters, local risk, safety guides, official alerts, and a camera and voice helper in English, Hindi and Marathi |
+| **Citizens** | SOS that works offline, a voice SOS, walking routes to shelters, local risk, safety guides, official alerts, and a camera and voice helper in English, Hindi and Marathi |
 | **Officers** | Live map, approvals, incidents, grouped reports, risk, shelters, signed emergency broadcasts, audit log, practice drill |
 | **Responders** | Assignments, directions, status updates, sharing a position |
 | **Administrators** | Everything above in one place, and control over who can be an officer or responder |
@@ -41,7 +57,7 @@ The `.data` folder and `.env` are ignored by git. Do not share them.
 
 Put a [Gemini API key](https://aistudio.google.com/apikey) in `GEMINI_API_KEY` in `apps/api/.env` and restart. Without a key everything still works on rules and templates, and the screens say so.
 
-## The six agents
+## The seven agents
 
 | Agent | What it does | Uses Gemini? |
 |---|---|---|
@@ -50,6 +66,7 @@ Put a [Gemini API key](https://aistudio.google.com/apikey) in `GEMINI_API_KEY` i
 | Advisory | Drafts a warning in three languages | Yes, checked against a reviewed template |
 | Escape and evacuation | Ranks walking routes to open shelters by the hazards they cross | No |
 | Predictive risk | Scores each area from 0 to 100 and checks which could be cut off | No. A weighted formula, not a trained model |
+| Emergency voice | Turns a spoken or typed description into an SOS for the citizen to check and send | Yes. Rules read the same words when there is no key |
 | Offline resilience | Records late reports and ignores repeats | No |
 
 See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for how they work together, and [docs/DEMO_SCRIPT.md](docs/DEMO_SCRIPT.md) for a five-minute demo.
@@ -60,6 +77,7 @@ See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for how they work together, and
 |---|---|
 | NDMA SACHET official alerts, Open-Meteo weather | Real, live |
 | Walking routes and maps (OSRM, OpenStreetMap) | Real |
+| Hospitals, police and fire stations across India | Real, from OpenStreetMap. A saved copy, not a live feed |
 | Rainfall history | Real ERA5 reanalysis, 2016 to 2025. It is a weather model, not a rain gauge |
 | Gemini image and text analysis | Real, when a key is set |
 | Signed broadcasts and delivery receipts | Real inside the app. A device must have SafeSOS open and be online to receive one |
@@ -87,6 +105,8 @@ npm run test:e2e
 `check` runs types, lint, unit and integration tests, and the production build. `test:e2e` drives a real browser through a full rescue, an offline SOS, access control and phone layouts. Both use temporary databases, never your data. The first browser run may need `npx playwright install chromium`.
 
 ## Put it online
+
+**Cloudflare:** `npm run build:cloudflare` prepares the website for Pages and the API for a Worker, using the settings in [cloudflare/](cloudflare/). The steps below are for Render.
 
 One [Render](https://render.com) service runs the API, the background jobs and the website. Supabase holds the database and the accounts.
 
@@ -137,3 +157,9 @@ packages/shared     Types and validation used by both
 supabase/migrations Database schema and access rules
 tests               Unit, integration and browser tests
 ```
+
+## Author
+
+**Hetvi Gajera** · [Portfolio](https://hetvi-gajera.vercel.app/) · [LinkedIn](https://www.linkedin.com/in/hetvi-gajera-687953258/) · [GitHub](https://github.com/hetviigajeraa)
+
+Released under the [MIT License](LICENSE).

@@ -10,7 +10,7 @@ flowchart LR
   Web -->|HTTPS| API[Express API]
   API -->|live events| Web
   API --> DB[(PostgreSQL + PostGIS)]
-  API --> AG[Six agents]
+  API --> AG[Seven agents]
   AG --> DB
   AG -->|text and images only| G[Gemini]
   AG --> OSRM[OSRM routes]
@@ -61,6 +61,7 @@ If the server stops in the middle, the next start closes unfinished runs and ass
 | Agent | What happens |
 |---|---|
 | Triage | Rules in three languages set a minimum priority first. Gemini may raise it, never lower it. It uses the fast model with a 12-second limit, because reports are assessed one at a time |
+| Emergency voice | Rules read the category, number of people and urgency from the words |
 | Vision | Shows reviewed safety steps and says the AI did not answer |
 | Advisory | Uses the reviewed template. AI text that adds numbers or links, or uses the wrong script, is rejected |
 
