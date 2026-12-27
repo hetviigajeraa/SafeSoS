@@ -8,10 +8,12 @@ const asAdmin = async (page: Page) => {
   await page.getByRole('button', { name: 'Sign in' }).click()
   await expect(page.getByRole('heading', { name: /Everything in one place/ })).toBeVisible()
 }
+// The voice panel repeats the coordinates, so read the ones under the form's map.
+const formPlace = (page: Page) => page.locator('form p').filter({ hasText: '19.0601, 72.8478', hasNotText: 'GPS confirmed' })
 const sendSos = async (page: Page, category: Category, text: string) => {
   await page.getByRole('radio', { name: CATEGORY_LABEL[category], exact: true }).check({ force: true })
   await page.getByLabel('Tell responders more').fill(text)
-  await expect(page.getByText('19.0601, 72.8478')).toBeVisible()
+  await expect(formPlace(page)).toBeVisible()
   await page.locator('button[type=submit]').click()
   await expect(page).toHaveURL(/\/app\/reports\//)
 }
@@ -50,7 +52,7 @@ test('an SOS goes from the citizen to an approved responder and is resolved', as
 test('an SOS written offline waits on the phone and is delivered later', async ({ page, context }) => {
   await asCitizen(page); await page.goto('/app/sos')
   await page.evaluate(() => navigator.serviceWorker.ready.then(() => true))
-  await page.reload(); await expect(page.getByText('19.0601, 72.8478')).toBeVisible()
+  await page.reload(); await expect(formPlace(page)).toBeVisible()
   await page.goto('/app/reports'); await page.goto('/app/sos')
   await context.setOffline(true)
   await sendSos(page, 'medical', 'E2E offline: needs insulin')
