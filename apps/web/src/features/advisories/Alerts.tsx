@@ -9,6 +9,7 @@ import { toastError } from '../../components/ui/overlay.tsx'
 import { api } from '../../lib/api.ts'
 import { ago, cx, stamp } from '../../lib/format.ts'
 import { useNotifications, useOfficialAlerts } from '../../lib/live.ts'
+import { usePlace } from '../citizen/Home.tsx'
 import { WarningList } from '../broadcast/Warning.tsx'
 import { isActive, useWarnings } from '../broadcast/sync.ts'
 
@@ -21,7 +22,7 @@ export const OfficialRow = ({ a }: { a: OfficialAlert }) => (
 )
 
 export function Alerts() {
-  const { t } = useT(), [tab, setTab] = useState<'you' | 'emergency' | 'official'>(() => (useWarnings.getState().items.some((w) => isActive(w)) ? 'emergency' : 'you')), emergencies = useWarnings((s) => s.items.filter((w) => isActive(w)).length), mine = useNotifications(), official = useOfficialAlerts(), qc = useQueryClient()
+  const { t } = useT(), [tab, setTab] = useState<'you' | 'emergency' | 'official'>(() => (useWarnings.getState().items.some((w) => isActive(w)) ? 'emergency' : 'you')), emergencies = useWarnings((s) => s.items.filter((w) => isActive(w)).length), mine = useNotifications(), official = useOfficialAlerts(usePlace()?.at ?? null), qc = useQueryClient()
   const read = useMutation({ mutationFn: () => api('/notifications/read', { body: {} }), onSuccess: () => qc.invalidateQueries({ queryKey: ['notifications'] }), onError: toastError }), unread = mine.data?.items.filter((n) => !n.readAt).length ?? 0
   return (
     <div className="mx-auto max-w-3xl pt-2">

@@ -9,6 +9,7 @@ import { Button, Empty, LinkButton, Load, Meter, PageHead, Segments, SimTag, Tag
 import { Input } from '../../components/ui/form.tsx'
 import { ago, cx, km } from '../../lib/format.ts'
 import { useOverview, useShelters } from '../../lib/live.ts'
+import { RealPlaces } from './RealPlaces.tsx'
 import { LocationBar, usePlace } from '../citizen/Home.tsx'
 
 export type ShelterFilter = 'all' | 'open' | 'access' | 'medical'
@@ -29,8 +30,8 @@ export function Shelters() {
         <div className="relative min-w-[220px] flex-1 sm:max-w-xs"><Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-faint" aria-hidden /><Input label="Search shelters" hideLabel type="search" placeholder="Name or street" value={text} onChange={(e) => setText(e.target.value)} className="[&_input]:pl-9" /></div>
         <Segments label="Filter shelters" value={f} onChange={setF} options={[{ value: 'all', label: 'All' }, { value: 'open', label: 'Has space' }, { value: 'access', label: 'Step-free' }, { value: 'medical', label: 'Medical room' }]} />
       </div>
-      <div className="grid gap-4 lg:grid-cols-[400px_minmax(0,1fr)]">
-        <OpsMap label="Shelter map" className="h-[38dvh] min-h-64 rounded-lg lg:sticky lg:top-20 lg:order-2 lg:h-[calc(100dvh-270px)]" zoom={13.5} surface zones={o.data?.zones} hazards={o.data?.hazards} shelters={list} me={at} selected={chosen ? { kind: 'shelter', id: chosen.id } : null} focus={chosen?.location ?? null} onSelect={(s) => s.kind === 'shelter' && select(s.id)} />
+      <div className="grid items-start gap-4 lg:grid-cols-[400px_minmax(0,1fr)]">
+        <OpsMap label="Shelter map" className="h-[38dvh] min-h-64 rounded-lg lg:sticky lg:top-20 lg:order-2 lg:h-[calc(100dvh-270px)]" zoom={13.5} surface places zones={o.data?.zones} hazards={o.data?.hazards} shelters={list} me={at} selected={chosen ? { kind: 'shelter', id: chosen.id } : null} center={at ? [at.lat, at.lng] : undefined} focus={chosen?.location ?? at} onSelect={(s) => s.kind === 'shelter' && select(s.id)} />
         <Load q={q} rows={5} empty={<Empty icon={Tent} title="No shelters are registered near you">Call 112 to ask where to go.</Empty>}>
           {(d) => list.length === 0 ? <Empty icon={SearchX} title="No shelter matches" action={<Button size="sm" onClick={() => { setText(''); setF('all') }}>Clear filters</Button>}>Try another street, or remove a filter.</Empty> : (
             <ul className="grid content-start gap-2">
@@ -52,6 +53,7 @@ export function Shelters() {
           )}
         </Load>
       </div>
+      <RealPlaces at={at} />
     </div>
   )
 }

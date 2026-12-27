@@ -1,4 +1,4 @@
-import { CATEGORIES, CATEGORY_LABEL, PRIORITIES, PRIORITY_LABEL, type Category, type Cluster } from '@safesos/shared'
+import { type City, INDIA_CENTER, INDIA_ZOOM, CATEGORIES, CATEGORY_LABEL, PRIORITIES, PRIORITY_LABEL, type Category, type Cluster } from '@safesos/shared'
 import { ChevronLeft, ChevronRight, Layers, Search, SearchX, Waypoints } from 'lucide-react'
 import { AnimatePresence, motion } from 'motion/react'
 import { useMemo, useState } from 'react'
@@ -10,25 +10,27 @@ import { Select } from '../../components/ui/form.tsx'
 import { api } from '../../lib/api.ts'
 import { ago, cx, km, PRIORITY_COLOR, stamp } from '../../lib/format.ts'
 import { useClusters, useIncidents, useOverview, useResponders, useShelters } from '../../lib/live.ts'
+import { CityPicker } from '../citizen/CityPicker.tsx'
 import { Confidence, IncidentDrawer, KV, Label, refOf, useAct } from './kit.tsx'
 
 /* ---------------------------------------------------------------- live map */
-const LAYER_NAME: Record<Layer, string> = { surface: 'Risk surface', incidents: 'Incidents', hazards: 'Hazard areas', clusters: 'Report groups', shelters: 'Shelters', responders: 'Responders', zones: 'Risk zones' }
+const LAYER_NAME: Record<Layer, string> = { surface: 'Risk surface', incidents: 'Incidents', hazards: 'Hazard areas', clusters: 'Report groups', shelters: 'Shelters', responders: 'Responders', zones: 'Risk zones', places: 'Real services' }
 export function LiveMap() {
   const layers = useUi((s) => s.layers), o = useOverview(), open = useIncidents({ open: 'true', pageSize: 200 }), clusters = useClusters(), shelters = useShelters(), responders = useResponders()
-  const [sel, setSel] = useState<Selected | null>(null), [drawer, setDrawer] = useState<string | null>(null)
+  const [city, setCity] = useState<City | null>(null), [sel, setSel] = useState<Selected | null>(null), [drawer, setDrawer] = useState<string | null>(null)
   const shelter = sel?.kind === 'shelter' ? shelters.data?.items.find((s) => s.id === sel.id) : null, responder = sel?.kind === 'responder' ? responders.data?.items.find((r) => r.id === sel.id) : null
   const cluster = sel?.kind === 'cluster' ? clusters.data?.items.find((c) => c.id === sel.id) : null, hazard = sel?.kind === 'hazard' ? o.data?.hazards.find((h) => h.id === sel.id) : null, zone = sel?.kind === 'zone' ? o.data?.zones.find((z) => z.id === sel.id) : null
   const loading = o.isPending || open.isPending
   return (
     <div className="relative -mx-4 h-[calc(100dvh-8.5rem)] min-h-[520px] overflow-hidden sm:mx-0 sm:rounded-lg lg:h-[calc(100dvh-7.5rem)]">
-      <OpsMap label="Live operating map" className="absolute inset-0" zoom={14} surface={layers.surface} zones={layers.zones || layers.surface ? o.data?.zones : undefined} hazards={layers.hazards ? o.data?.hazards : undefined} incidents={layers.incidents ? open.data?.items : undefined}
+      <OpsMap key={city ? 'city' : 'india'} label="Live operating map" className="absolute inset-0" center={city ? [city.lat, city.lng] : INDIA_CENTER} zoom={city ? 12 : INDIA_ZOOM} focus={city} focusZoom={12} places={layers.places} surface={layers.surface} zones={layers.zones || layers.surface ? o.data?.zones : undefined} hazards={layers.hazards ? o.data?.hazards : undefined} incidents={layers.incidents ? open.data?.items : undefined}
         clusters={layers.clusters ? clusters.data?.items : undefined} shelters={layers.shelters ? shelters.data?.items : undefined} responders={layers.responders ? responders.data?.items : undefined} selected={sel}
         onSelect={(s) => { if (s.kind === 'incident') setDrawer(s.id); else setSel(s) }} onMapClick={() => setSel(null)} />
       <div className="absolute top-3 left-3 z-(--z-map-ui) grid w-[220px] gap-3 rounded-lg bg-bg/88 p-3 backdrop-blur-md">
         <p className="flex items-center gap-2 text-[13px]"><Layers className="size-4 text-accent" aria-hidden />Layers{loading && <span className="ml-auto text-xs text-faint">Loading</span>}</p>
+        <CityPicker all onPick={setCity} />
         <ul className="grid grid-cols-[minmax(0,1fr)] gap-2">{LAYERS.map((l) => <li key={l} className="flex items-center justify-between gap-3 text-[13px]"><span className="text-dim">{LAYER_NAME[l]}</span><Switch checked={layers[l]} onChange={() => toggleLayer(l)} label={LAYER_NAME[l]} /></li>)}</ul>
-        <div className="border-t border-line pt-3"><Legend surface={layers.surface} /></div>
+        <div className="border-t border-line pt-3"><Legend surface={layers.surface} places={layers.places} /></div>
       </div>
       <p className="pointer-events-none absolute right-3 bottom-8 z-(--z-map-ui) rounded-md bg-bg/80 px-2.5 py-1 text-xs text-dim backdrop-blur">{open.data?.items.length ?? 0} open incidents, {o.data?.hazards.length ?? 0} active hazards</p>
       <AnimatePresence>{sel && sel.kind !== 'incident' && (

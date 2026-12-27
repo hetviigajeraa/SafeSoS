@@ -1,10 +1,11 @@
+import { areaName } from '@safesos/shared'
 import { GUIDES } from '@safesos/shared/safety'
 import { ArrowRight, ChevronRight, LifeBuoy, LocateFixed, MapPin, Phone, Route, UserPlus } from 'lucide-react'
 import { motion } from 'motion/react'
 import { useMemo } from 'react'
 import { Link, useNavigate } from 'react-router'
 import { useT } from '../../app/i18n.ts'
-import { locate, useGeo } from '../../app/ui.ts'
+import { choosePlace, locate, useGeo } from '../../app/ui.ts'
 import { Dial } from '../../components/charts/index.tsx'
 import { OpsMap } from '../../components/map/OpsMap.tsx'
 import { Button, Dot, Empty, Failed, LinkButton, Load, Panel, rise, SimTag, Skeleton, stagger, Tag } from '../../components/ui/core.tsx'
@@ -12,6 +13,7 @@ import { ago, cx, km, riskColor } from '../../lib/format.ts'
 import { useAdvisories, useMe, useOfficialAlerts, useOverview, useShelters } from '../../lib/live.ts'
 import { ReportRow } from '../sos/Reports.tsx'
 import { useReports } from '../sos/queue.ts'
+import { CityPicker } from './CityPicker.tsx'
 import { Conditions, CrisisPanel, ModeSwitch, useCitizenMode } from './Mode.tsx'
 
 /** Where to look from: the device, a place chosen on the map, or the saved home. */
@@ -23,8 +25,9 @@ export function LocationBar() {
   const place = usePlace(), geo = useGeo(), { t } = useT()
   return (
     <div className="flex flex-wrap items-center gap-x-3 gap-y-2 text-[13px] text-dim">
-      <span className="flex items-center gap-2"><MapPin className="size-4 text-accent" aria-hidden />{place ? <>{place.label}{'accuracyM' in place.at && place.at.accuracyM ? `, within ${km(Math.max(10, place.at.accuracyM))}` : ''}{place.when && `, ${ago(place.when)}`}</> : 'Location not set'}</span>
+      <span className="flex items-center gap-2"><MapPin className="size-4 text-accent" aria-hidden />{place ? <>{place.label}, {areaName(place.at)}{'accuracyM' in place.at && place.at.accuracyM ? `, within ${km(Math.max(10, place.at.accuracyM))}` : ''}{place.when && `, ${ago(place.when)}`}</> : 'Location not set'}</span>
       <Button size="sm" icon={LocateFixed} busy={geo.state === 'asking'} onClick={() => void locate()}>{t('useLocation')}</Button>
+      <CityPicker className="w-40" onPick={(c) => c && choosePlace({ lat: c.lat, lng: c.lng })} />
       {geo.state === 'denied' && <span role="alert" className="text-moderate">Location is blocked for this site. Allow it in the browser, or pick a place on the map.</span>}
       {geo.state === 'unavailable' && <span role="alert" className="text-moderate">Your device could not find its location. Pick a place on the map instead.</span>}
     </div>
@@ -33,7 +36,7 @@ export function LocationBar() {
 
 export function Home() {
   const { t, lang } = useT(), me = useMe(), place = usePlace(), go = useNavigate(), at = place ? { lat: place.at.lat, lng: place.at.lng } : null
-  const o = useOverview(at), shelters = useShelters(at), alerts = useOfficialAlerts(), advisories = useAdvisories(), reports = useReports((s) => s.items)
+  const o = useOverview(at), shelters = useShelters(at), alerts = useOfficialAlerts(at), advisories = useAdvisories(), reports = useReports((s) => s.items)
   const here = o.data?.here, score = here?.assessment?.score ?? null, near = here?.hazardDistanceM ?? null, hazard = o.data?.hazards[0]
   const guide = GUIDES.find((g) => g.key === hazard?.kind) ?? GUIDES.find((g) => g.key === (hazard ? 'flood' : 'prepare')) ?? GUIDES[0], steps = (hazard ? guide.now : guide.prepare).slice(0, 4)
   const local = [...(advisories.data?.items ?? []).filter((a) => a.status === 'approved').map((a) => ({ id: a.id, title: a.content[lang] || a.content.en, by: `SafeSOS advisory, ${a.area}`, at: a.approvedAt ?? a.createdAt, sim: a.isSimulated })),
@@ -55,11 +58,11 @@ export function Home() {
           <Panel title={t('localRisk')} className="grid content-start">
             {o.error && !o.data ? <Failed error={o.error} retry={() => void o.refetch()} /> : !o.data ? <Skeleton className="mx-auto size-28 rounded-full" /> : (
               <><div className="grid place-items-center"><Dial value={score === null ? null : score / 100} color={riskColor(score)} label={here?.assessment?.category ?? (place ? 'Outside the covered zones' : 'Set your location')}><span className="figure text-3xl">{score ?? '-'}</span></Dial></div>
-                <p className="mt-3 text-center text-xs text-faint">{here ? `${here.name}${here.assessment ? `, ${ago(here.assessment.assessedAt)}` : ''}` : 'Zones cover the Bandra demo area.'}{o.data.cachedAt && ' Saved copy.'}</p></>
+                <p className="mt-3 text-center text-xs text-faint">{here ? `${here.name}${here.assessment ? `, ${ago(here.assessment.assessedAt)}` : ''}` : 'Risk zones are mapped only in Mumbai so far.'}{o.data.cachedAt && ' Saved copy.'}</p></>
             )}
           </Panel>
           <div className="relative min-h-[250px] overflow-hidden rounded-lg">
-            <OpsMap label="Map of your area" className="absolute inset-0" zoom={13.5} center={at ? [at.lat, at.lng] : undefined} focus={at} focusZoom={14} surface zones={o.data?.zones} hazards={o.data?.hazards} shelters={shelters.data?.items} me={at} onSelect={(s) => { if (s.kind === 'shelter') void go(`/app/shelters?id=${s.id}`) }} />
+            <OpsMap label="Map of your area" className="absolute inset-0" zoom={13.5} places center={at ? [at.lat, at.lng] : undefined} focus={at} focusZoom={14} surface zones={o.data?.zones} hazards={o.data?.hazards} shelters={shelters.data?.items} me={at} onSelect={(s) => { if (s.kind === 'shelter') void go(`/app/shelters?id=${s.id}`) }} />
             <div className="pointer-events-none absolute inset-x-3 top-3 z-(--z-map-ui) flex flex-wrap gap-2">
               {hazard ? <span className="inline-flex items-center gap-2 rounded-md bg-bg/85 px-3 py-2 text-[13px] backdrop-blur"><Dot color="#e65c55" pulse />{hazard.name}{near !== null && near > 0 ? `, ${km(near)} away` : ''}</span> : o.data && <span className="inline-flex items-center gap-2 rounded-md bg-bg/85 px-3 py-2 text-[13px] text-dim backdrop-blur"><Dot color="#a5e5b1" />No active hazards recorded</span>}
             </div>
@@ -75,7 +78,7 @@ export function Home() {
       <div className="grid content-start gap-4">
         <motion.div variants={rise}><Panel title={t('alerts')} aside={<Link to="/app/alerts" className="text-[13px] text-dim hover:text-ink">View all</Link>}>
           {alerts.isPending && advisories.isPending ? <Skeleton className="h-16" /> : local.length ? <ul className="grid gap-3">{local.map((a) => <li key={a.id} className="border-l-2 border-high pl-3"><p className="line-clamp-3">{a.title}</p><p className="mt-1 flex flex-wrap items-center gap-2 text-xs text-faint">{a.by}, {ago(a.at)}{a.sim && <SimTag />}</p></li>)}</ul>
-            : <p className="text-dim">No warnings for your area right now.{alerts.data && alerts.data.items.length > 0 && ` ${alerts.data.items.length} in force elsewhere in India.`}</p>}
+            : <p className="text-dim">{place ? `No warnings name ${areaName(place.at)} or its state right now.` : 'Set your location to see warnings for your area.'}{alerts.data && alerts.data.items.length > 0 && ` ${alerts.data.items.length} in force elsewhere in India.`}</p>}
         </Panel></motion.div>
         <motion.div variants={rise}><Panel title={t('nearShelters')} aside={<Link to="/app/shelters" className="text-[13px] text-dim hover:text-ink">View all</Link>}>
           <Load q={shelters} rows={3} empty={<Empty title="No shelters within 20 km">Ask 112 where to go.</Empty>}>{(d) => <ul className="-mx-2 grid">{d.items.slice(0, 3).map((s) => <li key={s.id}><Link to={`/app/shelters?id=${s.id}`} className="flex items-center gap-3 rounded-md px-2 py-2.5 hover:bg-raised"><Dot color={s.status === 'open' ? '#a5e5b1' : '#828e85'} /><span className="min-w-0 flex-1"><span className="block truncate">{s.name}</span><span className="block text-xs text-faint">{s.status === 'open' ? `${s.available} places free` : s.status}{s.distanceM !== undefined && `, ${km(s.distanceM)} away`}</span></span><ChevronRight className="size-4 text-faint" aria-hidden /></Link></li>)}</ul>}</Load>

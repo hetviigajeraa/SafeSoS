@@ -1,9 +1,11 @@
-import { CATEGORY_LABEL, MUMBAI_CENTER, PRIORITY_LABEL, STATUS_LABEL, type Cluster, type HazardZone, type Incident, type LatLng, type Responder, type RiskZone, type RouteOption, type Shelter } from '@safesos/shared'
+import { CATEGORY_LABEL, INDIA_CENTER, INDIA_ZOOM, MUMBAI_CENTER, PRIORITY_LABEL, STATUS_LABEL, type Cluster, type HazardZone, type Incident, type LatLng, type Responder, type RiskZone, type RouteOption, type Shelter } from '@safesos/shared'
 import L from 'leaflet'
 import { useEffect, useMemo, type ReactNode } from 'react'
 import { Circle, MapContainer, Marker, Polygon, Polyline, Tooltip, useMap, useMapEvents } from 'react-leaflet'
 import { cx, km, PRIORITY_COLOR, riskColor } from '../../lib/format.ts'
+import { PLACE_LOOK, type PlaceKind } from '../../features/shelters/places.ts'
 import { Basemap } from './Basemap.tsx'
+import { PlacesLayer } from './PlacesLayer.tsx'
 import { categoryGlyph, svg, teamGlyph, type Glyph } from './glyphs.ts'
 import { RiskSurface } from './RiskSurface.tsx'
 
@@ -54,16 +56,17 @@ function Watch({ onClick, onMove }: { onClick?: (p: LatLng) => void; onMove?: (b
 export interface OpsMapProps {
   label: string; className?: string; center?: [number, number]; zoom?: number; still?: boolean
   incidents?: Incident[]; clusters?: Cluster[]; hazards?: HazardZone[]; zones?: RiskZone[]; shelters?: Shelter[]; responders?: Responder[]; routes?: RouteOption[]; activeRoute?: string | null; onRouteSelect?: (id: string) => void; meAccuracyM?: number | null
-  me?: LatLng | null; pin?: LatLng | null; pinRadiusM?: number; surface?: boolean; waterLevelM?: number; selected?: Selected | null; focus?: LatLng | null; focusZoom?: number; fit?: [number, number][]; fitPad?: { tl: [number, number]; br: [number, number] }
+  me?: LatLng | null; pin?: LatLng | null; pinRadiusM?: number; surface?: boolean; places?: boolean; waterLevelM?: number; selected?: Selected | null; focus?: LatLng | null; focusZoom?: number; fit?: [number, number][]; fitPad?: { tl: [number, number]; br: [number, number] }
   onSelect?: (s: Selected) => void; onMapClick?: (p: LatLng) => void; onMove?: (b: L.LatLngBounds) => void; onPin?: (p: LatLng) => void; children?: ReactNode
 }
 export function OpsMap(p: OpsMapProps) {
+  const wide = 'center' in p && !p.center           // asked to centre on a person whose place is not known yet: show the country
   const pick = (kind: MapKind, id: string) => ({ click: () => p.onSelect?.({ kind, id }) }), on = (kind: MapKind, id: string) => p.selected?.kind === kind && p.selected.id === id
   // Most urgent on top.
   const incidents = useMemo(() => [...(p.incidents ?? [])].sort((a, b) => (b.priority ?? 'P5').localeCompare(a.priority ?? 'P5')), [p.incidents])
   return (
     <div role="region" aria-label={p.label} className={cx('isolate overflow-hidden', !p.className?.includes('absolute') && 'relative', p.className)}>
-      <MapContainer center={p.center ?? MUMBAI_CENTER} zoom={p.zoom ?? 14} minZoom={4} maxZoom={18} zoomControl={false} className="size-full" scrollWheelZoom={!p.still} dragging={!p.still} doubleClickZoom={!p.still} touchZoom={!p.still} keyboard={!p.still} zoomSnap={0.5}>
+      <MapContainer center={p.center ?? (wide ? INDIA_CENTER : MUMBAI_CENTER)} zoom={wide ? INDIA_ZOOM : p.zoom ?? 14} minZoom={4} maxZoom={18} zoomControl={false} className="size-full" scrollWheelZoom={!p.still} dragging={!p.still} doubleClickZoom={!p.still} touchZoom={!p.still} keyboard={!p.still} zoomSnap={0.5}>
         {p.waterLevelM === undefined && <Basemap overlay={!!p.surface} />}
         {(p.surface || p.waterLevelM !== undefined) && <RiskSurface zones={p.zones} hazards={p.hazards} waterLevelM={p.waterLevelM} />}
         <Watch onClick={p.onMapClick} onMove={p.onMove} />
@@ -81,6 +84,7 @@ export function OpsMap(p: OpsMapProps) {
             <Polyline positions={line} pathOptions={{ color: active ? (straight ? '#e5c66b' : r.exposedM > 0 || r.reports?.some((x) => x.blocking) ? '#f07848' : '#a5e5b1') : '#8f9b93', weight: active ? 6 : 4, opacity: active ? 1 : 0.75, dashArray: straight ? '2 10' : active ? undefined : '1 8', lineCap: 'round', className: active && !straight ? 'route-line' : '' }} eventHandlers={{ add: (e) => { if (active && !straight) (e.target as L.Path).getElement()?.setAttribute('pathLength', '1') }, click: (e) => { if (p.onRouteSelect) { L.DomEvent.stopPropagation(e); p.onRouteSelect(r.id) } } }}><Tooltip className="tip" sticky>{straight ? 'Direction only, not a road route. ' : ''}{r.shelterName}, {km(r.distanceM)}{r.exposedM > 0 ? `, ${km(r.exposedM)} inside a hazard area` : ''}</Tooltip></Polyline></span>
         ) })}
 
+        {p.places && <PlacesLayer />}
         {p.shelters?.map((s) => <Marker key={s.id} position={[s.location.lat, s.location.lng]} icon={icon({ glyph: 'shelter', color: s.status === 'open' ? '#a5e5b1' : '#828e85', size: 26, square: true, on: on('shelter', s.id), label: `${s.name}, ${s.status}, ${s.available} places` })} eventHandlers={pick('shelter', s.id)} zIndexOffset={-200}><Tooltip className="tip" direction="top" offset={[0, -14]}>{s.name}<br />{s.status === 'open' ? `${s.available} of ${s.capacity} places free` : s.status === 'full' ? 'Full' : 'Closed'}</Tooltip></Marker>)}
         {p.responders?.map((r) => r.location && <Marker key={r.id} position={[r.location.lat, r.location.lng]} icon={icon({ glyph: teamGlyph(r.teamKind), color: r.availability === 'available' ? '#6fb6d6' : r.availability === 'assigned' ? '#e5c66b' : '#828e85', size: 24, square: true, on: on('responder', r.id), label: `${r.name}, ${r.availability.replace('_', ' ')}` })} eventHandlers={pick('responder', r.id)} zIndexOffset={-100}><Tooltip className="tip" direction="top" offset={[0, -13]}>{r.name}<br />{r.team ?? r.role}, {r.availability.replace('_', ' ')}</Tooltip></Marker>)}
         {incidents.map((i) => <Marker key={i.id} position={[i.location.lat, i.location.lng]} icon={icon({ glyph: categoryGlyph(i.category), color: i.priority ? PRIORITY_COLOR[i.priority] : '#828e85', size: i.priority === 'P1' ? 30 : 26, live: i.priority === 'P1' && !['resolved', 'rejected'].includes(i.status), on: on('incident', i.id), text: i.priority ?? undefined, label: `${CATEGORY_LABEL[i.category]}, ${i.area}, ${i.priority ? PRIORITY_LABEL[i.priority] : 'not assessed'}` })} eventHandlers={pick('incident', i.id)} zIndexOffset={i.priority === 'P1' ? 400 : 200}>
@@ -95,12 +99,13 @@ export function OpsMap(p: OpsMapProps) {
   )
 }
 
-export const Legend = ({ surface }: { surface?: boolean }) => (
+export const Legend = ({ surface, places }: { surface?: boolean; places?: boolean }) => (
   <div className="grid gap-2 text-xs text-dim">
     {surface && <div><div className="h-2 rounded-full" style={{ background: 'linear-gradient(90deg,#144242,#20704e,#6c983e,#dac84e,#e88434,#d0382c)' }} /><div className="mt-1 flex justify-between"><span>Lower</span><span>Higher</span></div><p className="mt-1 max-w-[30ch] text-faint">Visual estimate from terrain, risk zones and active hazards.</p></div>}
     <ul className="grid gap-1.5">
       {(['P1', 'P2', 'P3', 'P4'] as const).map((k) => <li key={k} className="flex items-center gap-2"><span className="size-2.5 rounded-full" style={{ background: PRIORITY_COLOR[k] }} />{k} {PRIORITY_LABEL[k]}</li>)}
       <li className="flex items-center gap-2"><span className="size-2.5 rounded-[3px] bg-accent" />Shelter</li>
+      {places && (Object.keys(PLACE_LOOK) as PlaceKind[]).map((k) => <li key={k} className="flex items-center gap-2"><span className="size-2.5 rounded-full" style={{ background: PLACE_LOOK[k].color }} />{PLACE_LOOK[k].word}, real</li>)}
       <li className="flex items-center gap-2"><span className="size-2.5 rounded-[3px] bg-water" />Responder, free</li>
       <li className="flex items-center gap-2"><span className="size-2.5 rounded-[3px] bg-moderate" />Responder, assigned</li>
       <li className="flex items-center gap-2"><span className="w-4 border-t-2 border-[#ff8a80]" />Confirmed hazard</li>

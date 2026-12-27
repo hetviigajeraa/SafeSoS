@@ -74,7 +74,7 @@ export async function endHazard(s: Services, user: User, id: string) {
 }
 
 export async function riskOverview(s: Services, user: User, at: { lat: number; lng: number } | null) {
-  const weather = await s.weather.now(CENTER).catch(() => null), sim = await liveSimulation(s.db)
+  const weather = await s.weather.now(at ? { lat: Math.round(at.lat * 10) / 10, lng: Math.round(at.lng * 10) / 10 } : CENTER).catch(() => null), sim = await liveSimulation(s.db)
   return s.db.asUser(user.id, async (q) => {
     const zones = await geo.listZones(q), scores = zones.flatMap((z) => (z.assessment ? [z.assessment.score] : []))
     return {
@@ -98,7 +98,7 @@ export async function integrations(s: Services, user: User): Promise<Integration
     s.ai ? { key: 'ai', name: `${s.ai.label} (${env.GEMINI_MODEL})`, state: !lastAi ? 'configured' : aiDown ? 'error' : 'live', detail: !lastAi ? 'Key is set. No agent has called it yet.' : aiDown ? 'The last call failed. Agents used rules and templates.' : 'Used by the triage and advisory agents.', lastOkAt: aiDown ? null : lastAi?.at ?? null }
       : { key: 'ai', name: 'Gemini', state: 'needs_setup', detail: 'GEMINI_API_KEY is not set. Triage runs on rules and advisories on reviewed templates.', lastOkAt: null },
     feed('sachet', 'NDMA SACHET warnings', `Official alerts in the Common Alerting Protocol, from ${new URL(SACHET_INDEX).host}.`),
-    feed('open-meteo', 'Open-Meteo weather', 'Current model conditions for Bandra. Not a rain gauge.'),
+    feed('open-meteo', 'Open-Meteo weather', 'Current model conditions for the place each person chooses, to the nearest 10 km. Not a rain gauge.'),
     { key: 'routing', name: 'OSRM road routing', state: 'configured', detail: `Called when someone plans a route, using ${new URL(env.ROUTING_API_URL).host}.`, lastOkAt: null },
     s.dataGovKey ? { key: 'datagov', name: 'data.gov.in API', state: 'configured', detail: 'Key is set. Run an import from Data Sources.', lastOkAt: null } : { key: 'datagov', name: 'data.gov.in API', state: 'needs_setup', detail: 'DATA_GOV_API_KEY is not set. CSV files from data.gov.in can still be uploaded.', lastOkAt: null },
     s.signer ? { key: 'broadcast', name: 'Emergency broadcasts (in the app)', state: 'configured', detail: 'Signed alerts reach signed-in devices when SafeSOS is open and online. A device keeps them for offline reading.', lastOkAt: null }

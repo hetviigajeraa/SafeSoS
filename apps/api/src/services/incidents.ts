@@ -1,4 +1,4 @@
-import { VERIFICATION_LABEL, type IncidentStatus, type Priority, type PriorityPatch, type SosInput, type StatusPatch, type VerificationPatch } from '@safesos/shared'
+import { areaName, jurisdictionAt, VERIFICATION_LABEL, type IncidentStatus, type Priority, type PriorityPatch, type SosInput, type StatusPatch, type VerificationPatch } from '@safesos/shared'
 import type { z } from 'zod'
 import { checkStatusRequest } from '../domain/index.ts'
 import { actorOf, isStaff, type User } from '../middleware/auth.ts'
@@ -15,10 +15,10 @@ export async function submitSos(s: Services, input: Sos, who: { userId: string |
   const result = await s.db.tx(async (q) => {
     const [row] = await q.query<{ id: string }>(`insert into incidents(reporter_id, idempotency_key, category, description, location, accuracy_m, people_count, medical_need, is_simulated, area, jurisdiction)
       values ($1,$2,$3,$4,${point(5, 6)},$7,$8,$9,$10,
-        coalesce((select name from geographic_risk_zones where st_dwithin(area, ${point(5, 6)}, 400) order by st_distance(area, ${point(5, 6)}), st_distance(st_centroid(area::geometry)::geography, ${point(5, 6)}) limit 1), 'Unmapped area'),
-        case when $6::float8 between 18.85 and 19.35 and $5::float8 between 72.75 and 73.05 then 'Mumbai' else 'Unassigned' end)
+        coalesce((select name from geographic_risk_zones where st_dwithin(area, ${point(5, 6)}, 400) order by st_distance(area, ${point(5, 6)}), st_distance(st_centroid(area::geometry)::geography, ${point(5, 6)}) limit 1), $11),
+        $12)
       on conflict (idempotency_key) do nothing returning id`,
-      [who.userId, input.idempotencyKey, input.category, input.description, lng, lat, input.accuracyM ?? null, input.peopleCount, input.medicalNeed, simulated])
+      [who.userId, input.idempotencyKey, input.category, input.description, lng, lat, input.accuracyM ?? null, input.peopleCount, input.medicalNeed, simulated, areaName(input.location), jurisdictionAt(input.location)])
     if (!row) {
       const [old] = await q.query<{ id: string; reporter_id: string | null }>('select id, reporter_id from incidents where idempotency_key=$1', [input.idempotencyKey])
       if (old.reporter_id !== who.userId) throw new HttpError(409, 'CONFLICT', 'That report key is already in use.')

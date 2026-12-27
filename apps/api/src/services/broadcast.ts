@@ -1,5 +1,5 @@
 import { ALERT_SEVERITIES, EXPIRY_MAX_MS, EXPIRY_MIN_MS, type AlertContent, type Broadcast, type BroadcastInput, type BroadcastSync, type DeliveryCounts, type SyncReply, type WireAlert } from '@safesos/shared/broadcast'
-import type { LatLng } from '@safesos/shared'
+import { jurisdictionAt } from '@safesos/shared'
 import type { z } from 'zod'
 import { env } from '../config/env.ts'
 import type { Row, Sql } from '../db/client.ts'
@@ -9,8 +9,6 @@ import { audit, latlng, point, type Services } from './context.ts'
 
 type Input = z.output<typeof import('@safesos/shared/broadcast').BroadcastInput>
 const LEVELS = `array[${ALERT_SEVERITIES.map((v) => `'${v}'`).join(',')}]`
-/** The same box the incidents table uses. */
-const jurisdictionAt = (p: LatLng) => (p.lat >= 18.85 && p.lat <= 19.35 && p.lng >= 72.75 && p.lng <= 73.05 ? 'Mumbai' : 'Unassigned')
 const COLS = `a.id, a.status, a.disaster_type, a.severity, a.area_name, ${latlng('a.center')} center, a.radius_m, a.message, a.instructions, a.jurisdiction, a.is_drill, a.queued_offline, a.expires_at, a.created_at, a.created_by, a.issued_by, a.issued_at, a.payload, a.cancelled_at, a.cancel_reason,
   coalesce(c.full_name, 'Removed account') creator, i.full_name issuer`
 const FROM = `broadcast_alerts a left join profiles c on c.id=a.created_by left join profiles i on i.id=a.issued_by`

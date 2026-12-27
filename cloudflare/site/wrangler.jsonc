@@ -1,0 +1,7 @@
+{
+  // The website, on Cloudflare Pages. It passes /api calls to the safesos-api Worker.
+  "name": "safesos",
+  "pages_build_output_dir": "./dist",
+  "compatibility_date": "2026-12-01",
+  "services": [{ "binding": "API", "service": "safesos-api" }]
+}

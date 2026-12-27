@@ -167,7 +167,7 @@ export function EscapePlan() {
     <div ref={box} style={{ '--top': `${top}px` } as React.CSSProperties} className="relative -mx-4 h-[calc(100dvh-var(--top)-92px-env(safe-area-inset-bottom))] min-h-[460px] overflow-hidden sm:-mx-6 lg:mx-0 lg:h-[calc(100dvh-var(--top)-3.25rem)] lg:rounded-xl">
       <h1 className="sr-only">Escape plan</h1>
       <OpsMap label="Escape plan map: your position, routes, hazards, reports and shelters" className="absolute inset-0" zoom={14} center={at ? [at.lat, at.lng] : undefined}
-        surface zones={o.data?.zones} hazards={o.data?.hazards} shelters={shelters.data?.items} me={me} meAccuracyM={nav ? fix?.accuracyM : accuracyM}
+        surface places zones={o.data?.zones} hazards={o.data?.hazards} shelters={shelters.data?.items} me={me} meAccuracyM={nav ? fix?.accuracyM : accuracyM}
         routes={nav ? [nav] : routes} activeRoute={nav?.id ?? chosen?.id} onRouteSelect={nav ? undefined : setPick}
         fit={fit} fitPad={pad()} focus={nav && follow ? me : !chosen ? at : null} focusZoom={nav ? 17 : 15}
         onMapClick={!nav && !fromDevice ? (p) => { choosePlace(p); setPick(null) } : undefined}>

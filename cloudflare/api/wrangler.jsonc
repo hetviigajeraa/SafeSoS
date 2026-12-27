@@ -1,0 +1,14 @@
+{
+  // The API. It has no public address of its own: only the Pages site calls it.
+  "name": "safesos-api",
+  "main": "../../apps/api/src/cloudflare.ts",
+  "compatibility_date": "2026-12-01",
+  "compatibility_flags": ["nodejs_compat"],
+  "workers_dev": false,
+  "preview_urls": false,
+  "define": { "import.meta.url": "\"file:///safesos/apps/api/src/index.js\"" },
+  "alias": { "@electric-sql/pglite": "./empty.js", "@electric-sql/pglite-postgis": "./empty.js", "pg-native": "./empty.js" },
+  "durable_objects": { "bindings": [{ "name": "API", "class_name": "Api" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Api"] }],
+  "observability": { "enabled": true }
+}

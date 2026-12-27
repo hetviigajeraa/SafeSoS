@@ -83,9 +83,9 @@ describe('responders and shelters', () => {
 })
 
 describe('agents page data', () => {
-  it('describes all six agents from real runs', async () => {
+  it('describes all seven agents from real runs', async () => {
     const { body } = await h.call('get', '/agents', authority)
-    expect(body.items.map((a: any) => a.name)).toEqual(['escape', 'triage', 'risk', 'offline', 'advisory', 'vision'])
+    expect(body.items.map((a: any) => a.name)).toEqual(['escape', 'triage', 'risk', 'offline', 'advisory', 'vision', 'voice'])
     const triage = body.items.find((a: any) => a.name === 'triage'); expect(triage.runs).toBeGreaterThan(0); expect(triage.latest.engine).toBe('rules')
     const run = (await h.call('get', `/agents/executions/${triage.latest.id}`, authority)).body
     expect(run.input.incidentId).toBeTruthy(); expect(run.output.ruleFloor).toMatch(/P\d/)

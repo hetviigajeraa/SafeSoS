@@ -65,4 +65,39 @@ describe('gemini provider', () => {
     now = 61_000
     await expect(ai.ask(q)).resolves.toEqual({ ok: true })
   })
+  it('runs a bounded multi-step tool-calling loop and synthesizes validated JSON', async () => {
+    const toolExec = vi.fn().mockResolvedValue({ summary: '1 active flood zone nearby', hazards: ['Bandra'] })
+    const call = vi.fn()
+      .mockResolvedValueOnce({
+        functionCalls: [{ id: 'fc-1', name: 'check_hazards', args: { radiusM: 3000 } }],
+        candidates: [{ finishReason: 'STOP', content: { role: 'model', parts: [{ functionCall: { id: 'fc-1', name: 'check_hazards', args: { radiusM: 3000 } } }] } }],
+        usageMetadata: { totalTokenCount: 30 },
+      })
+      .mockResolvedValueOnce({
+        text: 'Gathered hazard context.',
+        candidates: [{ finishReason: 'STOP', content: { role: 'model', parts: [{ text: 'Gathered hazard context.' }] } }],
+        usageMetadata: { totalTokenCount: 25 },
+      })
+      .mockResolvedValueOnce({
+        text: '{"ok":true}',
+        candidates: [{ finishReason: 'STOP' }],
+        usageMetadata: { totalTokenCount: 20 },
+      })
+    const ai = make(call)
+    const onTokens = vi.fn()
+    const res = await ai.runTools!({
+      system: 'test',
+      data: { transcript: 'water rising' },
+      schema,
+      onTokens,
+      tools: [{ name: 'check_hazards', description: 'Check hazards', parameters: z.object({ radiusM: z.number() }), execute: toolExec }],
+    })
+    expect(res.output).toEqual({ ok: true })
+    expect(res.toolCalls).toHaveLength(1)
+    expect(res.toolCalls[0]).toMatchObject({ tool: 'check_hazards', ok: true, summary: '1 active flood zone nearby' })
+    expect(toolExec).toHaveBeenCalledWith({ radiusM: 3000 })
+    expect(call).toHaveBeenCalledTimes(3)
+    expect(call.mock.calls[0][0].config.tools[0].functionDeclarations[0].name).toBe('check_hazards')
+    expect(onTokens).toHaveBeenCalledTimes(3)
+  })
 })

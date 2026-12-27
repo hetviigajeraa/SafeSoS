@@ -2,6 +2,7 @@ import { QueryClient, useQuery } from '@tanstack/react-query'
 import { useEffect } from 'react'
 import { create } from 'zustand'
 import type { IncidentDetail } from '../features/incidents/types.ts'
+import { alertCovers } from '@safesos/shared'
 import type { Advisory, AgentExecution, AgentInfo, AppNotification, Approval, Cluster, HazardZone, Incident, Integration, OfficialAlert, Responder, RiskFactor, RiskZone, Shelter } from '@safesos/shared'
 import { API_BASE, api, ApiFailure, authHeader, realtimeClient, useNet, useSession } from './api.ts'
 
@@ -30,7 +31,8 @@ export const useAdvisories = () => useQuery({ queryKey: ['advisories'], queryFn:
 export const useAgentRuns = () => useQuery({ queryKey: ['agents', 'all'], queryFn: () => api<Page<AgentInfo> & { ai: string | null }>('/agents') })
 export const useAgentHistory = (agent: string) => useQuery({ queryKey: ['agents', 'runs', agent], queryFn: () => api<Page<AgentExecution>>(`/agents/executions?agent=${agent}`), placeholderData: (p) => p })
 export const useAgentRun = (id: string | null) => useQuery({ queryKey: ['agents', 'run', id], enabled: !!id, queryFn: () => api<AgentExecution & { input: Record<string, unknown>; output: Record<string, unknown> | null }>(`/agents/executions/${id}`) })
-export const useOfficialAlerts = () => useQuery({ queryKey: ['alerts'], queryFn: () => api<Page<OfficialAlert> & { source: string; status: { lastOkAt: string | null; lastError: string | null } | null }>('/alerts/official', { offline: true }), refetchInterval: 300_000 })
+/** Pass a place (or null when it is not known) to mark which warnings name that person's own city or state. */
+export const useOfficialAlerts = (at?: { lat: number; lng: number } | null) => useQuery({ queryKey: ['alerts'], select: (d) => (at === undefined ? d : { ...d, items: d.items.map((a) => ({ ...a, areaMatch: !!at && alertCovers(`${a.headline} ${a.area ?? ''} ${a.sender ?? ''}`, at) })).sort((a, b) => +b.areaMatch - +a.areaMatch) }), queryFn: () => api<Page<OfficialAlert> & { source: string; status: { lastOkAt: string | null; lastError: string | null } | null }>('/alerts/official', { offline: true }), refetchInterval: 300_000 })
 export const useIntegrations = () => useQuery({ queryKey: ['integrations'], queryFn: () => api<Page<Integration>>('/system/integrations'), refetchInterval: 60_000 })
 export const useDeployments = () => useQuery({ queryKey: ['responders', 'deployments'], queryFn: () => api<Page<any>>('/responders/deployments') })
 export const useClimate = () => useQuery({ queryKey: ['datasets', 'climate'], queryFn: () => api<Page<{ title: string; kind: string; url: string; publisher: string; region: string; month: number; mean: number; low: number; high: number; from: number; to: number }>>('/risk/climate') })

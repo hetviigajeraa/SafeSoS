@@ -1,5 +1,7 @@
-import { DecisionInput, ReviewInput, IncidentQuery, NearbyQuery, PriorityPatch, SosInput, StatusPatch, VerificationPatch } from '@safesos/shared'
+import { DecisionInput, ReviewInput, IncidentQuery, NearbyQuery, PriorityPatch, SosInput, StatusPatch, VerificationPatch, VoiceAnalyzeInput, VoiceSubmitInput } from '@safesos/shared'
 import { z } from 'zod'
+import { runAgent } from '../agents/runtime.ts'
+import { voiceAgent } from '../agents/voice.ts'
 import { nextStatuses } from '../domain/index.ts'
 import { actorOf, isStaff } from '../middleware/auth.ts'
 import * as repo from '../repositories/incidents.ts'
@@ -44,4 +46,12 @@ export const incidentController = (s: Services) => ({
   approvals: endpoint({ query: z.object({ status: z.enum(['pending', 'approved', 'rejected']).optional() }) }, async ({ user, query }) => ok(await s.db.asUser(user.id, (q) => listApprovals(q, query.status)))),
   decide: (decision: 'approved' | 'rejected') => endpoint({ params: IdParam, body: DecisionInput }, async ({ user, params, body }) => ok(await decide(s, params.id, decision, body, actorOf(user)))),
   review: endpoint({ params: IdParam, body: ReviewInput }, async ({ user, params, body }) => ok(await requestReview(s, params.id, body.note, actorOf(user)))),
+  voiceAnalyze: endpoint({ body: VoiceAnalyzeInput }, async ({ user, body }) => ok(await runAgent(s, voiceAgent, 'VoiceSosAnalyze', {
+    userId: user.id, role: actorOf(user).role, transcript: body.transcript, language: body.language, location: body.location ?? null, accuracyM: body.accuracyM ?? null, submit: false,
+  }))),
+  voiceSubmit: endpoint({ body: VoiceSubmitInput }, async ({ user, body }) => created(await runAgent(s, voiceAgent, 'VoiceSosSubmit', {
+    userId: user.id, role: actorOf(user).role, transcript: body.transcript, language: body.language, location: body.location, accuracyM: body.accuracyM ?? null, submit: true,
+    idempotencyKey: body.idempotencyKey, practice: body.practice,
+    overrides: { category: body.category, peopleCount: body.peopleCount, severity: body.severity, immediateDanger: body.immediateDanger, medicalNeed: body.medicalNeed, locationMentioned: body.locationMentioned, assistanceRequired: body.assistanceRequired, summary: body.summary },
+  }, body.idempotencyKey))),
 })

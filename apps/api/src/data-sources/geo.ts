@@ -55,15 +55,17 @@ export function firstOf(...list: Routing[]): Routing {
   }
 }
 export function openMeteo(): Weather {
-  let cached: { key: string; at: number; v: WeatherNow } | null = null
+  const cache = new Map<string, { at: number; v: WeatherNow }>()
   return {
     async now(p) {
       const key = `${p.lat.toFixed(2)},${p.lng.toFixed(2)}`
-      if (cached?.key === key && Date.now() - cached.at < 600_000) return cached.v
+      const cached = cache.get(key)
+      if (cached && Date.now() - cached.at < 600_000) return cached.v
       const j = await json(`https://api.open-meteo.com/v1/forecast?latitude=${p.lat}&longitude=${p.lng}&current=temperature_2m,relative_humidity_2m,rain,wind_speed_10m`)
       const c = j.current
       const v = { observedAt: `${c.time}:00Z`, temperatureC: c.temperature_2m, humidityPct: c.relative_humidity_2m, rainMmH: (c.rain * 3600) / c.interval, windKmh: c.wind_speed_10m, source: 'Open-Meteo' }
-      cached = { key, at: Date.now(), v }
+      if (cache.size > 500) cache.clear()
+      cache.set(key, { at: Date.now(), v })
       return v
     },
     async dailyRain(p, from, to) {

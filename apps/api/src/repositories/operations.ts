@@ -39,7 +39,7 @@ export const listAdvisories = (q: Sql) => q.query(`select id, severity, area, au
 export const listNotifications = (q: Sql) => q.query(`select id, type, title, body, severity, incident_id "incidentId", is_simulated "isSimulated", read_at "readAt", created_at "createdAt" from notifications order by created_at desc limit 60`)
 export const markRead = (q: Sql, userId: string, ids?: string[]) => q.query('update notifications set read_at=now() where user_id=$1 and read_at is null and ($2::uuid[] is null or id = any($2::uuid[]))', [userId, ids ?? null])
 export const listOfficialAlerts = (q: Sql, areaOnly: boolean) => q.query(`select id, source, headline, language, event, severity, urgency, sender, area, instruction, area_match "areaMatch", issued_at "issuedAt", expires_at "expiresAt", link, fetched_at "fetchedAt" from official_alerts
-  where (expires_at is null or expires_at > now()) and issued_at > now() - interval '3 days' and (area_match or not $1) order by area_match desc, issued_at desc limit 60`, [areaOnly])
+  where (expires_at is null or expires_at > now()) and issued_at > now() - interval '3 days' and (area_match or not $1) order by area_match desc, issued_at desc limit 200`, [areaOnly])
 
 /* ----------------------------------------------------------------- agents */
 const RUN = `id, agent, trigger_event "trigger", status, engine, confidence, duration_ms "durationMs", attempts, error, summary, ai_tokens tokens, is_simulated "isSimulated", created_at "createdAt", tools, approval_ids "approvalIds"`

@@ -1,11 +1,11 @@
 import type { Lang, LatLng } from '@safesos/shared'
 import { create } from 'zustand'
 
-export const LAYERS = ['surface', 'incidents', 'hazards', 'clusters', 'shelters', 'responders', 'zones'] as const
+export const LAYERS = ['surface', 'incidents', 'hazards', 'clusters', 'shelters', 'responders', 'places', 'zones'] as const
 export type Layer = (typeof LAYERS)[number]
 interface Ui { crisis: boolean; layers: Record<Layer, boolean>; lang: Lang }
 const saved = (k: string) => { try { return localStorage.getItem(k) } catch { return null } }
-export const useUi = create<Ui>(() => ({ crisis: false, lang: (saved('safesos.lang') as Lang) || 'en', layers: { surface: true, incidents: true, hazards: true, clusters: true, shelters: true, responders: true, zones: false } }))
+export const useUi = create<Ui>(() => ({ crisis: false, lang: (saved('safesos.lang') as Lang) || 'en', layers: { surface: true, incidents: true, hazards: true, clusters: true, shelters: true, responders: true, places: true, zones: false } }))
 export const toggleLayer = (l: Layer) => useUi.setState((s) => ({ layers: { ...s.layers, [l]: !s.layers[l] } }))
 export const setLang = (lang: Lang) => { localStorage.setItem('safesos.lang', lang); document.documentElement.lang = lang; useUi.setState({ lang }) }
 export const setCrisis = (crisis: boolean) => { document.documentElement.classList.toggle('crisis', crisis); useUi.setState({ crisis }) }

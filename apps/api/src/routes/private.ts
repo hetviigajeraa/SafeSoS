@@ -23,6 +23,8 @@ export function privateRoutes(s: Services, limit: Limit) {
 
   const incidents = incidentController(s)
   r.post('/incidents', limit(20, 10), incidents.submit)
+  r.post('/sos/voice/analyze', limit(30, 10), incidents.voiceAnalyze)
+  r.post('/sos/voice/submit', limit(20, 10), incidents.voiceSubmit)
   r.get('/incidents', incidents.list)
   r.get('/incidents/nearby', incidents.nearby)
   r.get('/incidents/clusters', staffOnly, incidents.clusters)

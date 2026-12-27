@@ -36,15 +36,16 @@ export const TRANSITIONS: Record<IncidentStatus, IncidentStatus[]> = {
   rejected: ['acknowledged'],
 }
 
-export const AGENTS = ['escape', 'triage', 'risk', 'offline', 'advisory', 'vision'] as const
+export const AGENTS = ['escape', 'triage', 'risk', 'offline', 'advisory', 'vision', 'voice'] as const
 export type AgentName = (typeof AGENTS)[number]
 export const AGENT_LABEL: Record<AgentName, string> = {
-  escape: 'Escape and evacuation', triage: 'Triage and command', risk: 'Predictive risk', offline: 'Offline resilience', advisory: 'Hyperlocal advisory', vision: 'Vision and voice copilot',
+  escape: 'Escape and evacuation', triage: 'Triage and command', risk: 'Predictive risk', offline: 'Offline resilience', advisory: 'Hyperlocal advisory', vision: 'Vision and voice copilot', voice: 'Emergency voice intelligence',
 }
 export const LANGS = ['en', 'hi', 'mr'] as const
 export type Lang = (typeof LANGS)[number]
 
-/** Demo area: Bandra, Mumbai. */
+export * from './india.ts'
+/** The Mumbai demo area. */
 export const MUMBAI_CENTER: [number, number] = [19.0596, 72.8395]
 
 /* -------------------------------------------------------------------- schemas */
@@ -161,6 +162,81 @@ export type IsolationInfo = z.infer<typeof IsolationInfo>
 export const RiskOutput = z.object({ assessments: z.array(z.object({ zoneId: z.uuid(), name: z.string(), score: z.number(), category: z.string(), factors: z.array(RiskFactor), confidence: z.number(), limitations: z.array(z.string()), isolation: IsolationInfo })), preparednessRequests: z.number().int() })
 export const AdvisoryOutput = z.object({ advisoryId: z.uuid(), severity: z.number(), content: AdvisoryLlmOutput, audience: z.enum(AUDIENCES), languages: z.array(z.enum(LANGS)), checks: z.array(z.string()), sources: z.array(z.object({ name: z.string(), url: z.string() })), requiresApproval: z.literal(true) })
 export const OfflineOutput = z.object({ idempotencyKey: z.uuid(), incidentId: z.uuid(), result: z.enum(['created', 'duplicate_ignored']), delayS: z.number() })
+
+export const VoiceAnalyzeInput = z.object({
+  transcript: text(3, 1500),
+  language: z.enum(LANGS).default('en'),
+  location: LatLng.nullish(),
+  accuracyM: z.number().min(0).max(100000).nullish(),
+})
+export type VoiceAnalyzeInput = z.input<typeof VoiceAnalyzeInput>
+
+export const VoiceSubmitInput = z.object({
+  idempotencyKey: z.uuid(),
+  transcript: text(3, 1500),
+  language: z.enum(LANGS).default('en'),
+  category: z.enum(CATEGORIES),
+  location: LatLng,
+  accuracyM: z.number().min(0).max(100000).nullish(),
+  locationMentioned: z.string().trim().max(240).nullish(),
+  peopleCount: z.number().int().min(1).max(500).default(1),
+  severity: z.enum(PRIORITIES),
+  immediateDanger: z.boolean().default(false),
+  medicalNeed: z.boolean().default(false),
+  assistanceRequired: z.string().trim().max(400).default(''),
+  summary: z.string().trim().max(600).default(''),
+  practice: z.boolean().default(false),
+})
+export type VoiceSubmitInput = z.input<typeof VoiceSubmitInput>
+
+export const VoiceAgentStep = z.object({
+  phase: z.enum(['OBSERVE', 'REASON', 'SELECT_TOOL', 'EXECUTE', 'EVALUATE', 'REPORT']),
+  detail: z.string(),
+  tool: z.string().nullable().default(null),
+  ok: z.boolean().default(true),
+})
+export type VoiceAgentStep = z.infer<typeof VoiceAgentStep>
+
+export const VoiceInvokedAgent = z.object({
+  agent: z.string(),
+  intent: z.string(),
+  status: z.enum(['completed', 'fallback', 'skipped', 'failed']),
+  summary: z.string(),
+  data: z.record(z.string(), z.unknown()).optional(),
+})
+export type VoiceInvokedAgent = z.infer<typeof VoiceInvokedAgent>
+
+export const VoiceAgentOutput = z.object({
+  transcript: z.string(),
+  emergencyType: z.enum(CATEGORIES),
+  locationMentioned: z.string().nullable(),
+  locationConfirmed: z.boolean(),
+  peopleCount: z.number().int().min(1).max(500),
+  severity: z.enum(PRIORITIES),
+  ruleFloor: z.enum(PRIORITIES),
+  immediateDanger: z.boolean(),
+  medicalNeed: z.boolean(),
+  assistanceRequired: z.string(),
+  summary: z.string(),
+  missingInfo: z.array(z.string()),
+  recommendedWorkflows: z.array(z.string()),
+  steps: z.array(VoiceAgentStep),
+  invokedAgents: z.array(VoiceInvokedAgent),
+  incident: z.object({
+    id: z.uuid(),
+    created: z.boolean(),
+    status: z.string(),
+    priority: z.enum(PRIORITIES).nullable(),
+    area: z.string(),
+    receivedAt: z.string(),
+    approvalOpened: z.boolean(),
+    suggestedResponder: z.string().nullable(),
+  }).nullable(),
+  engine: z.string(),
+  confidence: z.number().min(0).max(1),
+  notice: z.string(),
+})
+export type VoiceAgentOutput = z.infer<typeof VoiceAgentOutput>
 
 export function riskCategory(score: number): 'Low' | 'Moderate' | 'High' | 'Severe' {
   return score >= 75 ? 'Severe' : score >= 50 ? 'High' : score >= 25 ? 'Moderate' : 'Low'

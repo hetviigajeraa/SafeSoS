@@ -5,14 +5,23 @@ import type { Ai } from './types.ts'
 /** Caps outgoing calls, so a burst of reports cannot spend the quota. Agents fall back to rules when it trips. */
 export function limitAi(ai: Ai, perMinute: number, now = Date.now): Ai {
   let calls: number[] = []
+  const guard = () => {
+    calls = calls.filter((t) => now() - t < 60_000)
+    if (calls.length >= perMinute) throw new GeminiError('rate_limit', `More than ${perMinute} AI calls in a minute`)
+    calls.push(now())
+  }
   return {
     label: ai.label,
     async ask(o) {
-      calls = calls.filter((t) => now() - t < 60_000)
-      if (calls.length >= perMinute) throw new GeminiError('rate_limit', `More than ${perMinute} AI calls in a minute`)
-      calls.push(now())
+      guard()
       return ai.ask(o)
     },
+    ...(ai.runTools ? {
+      async runTools(o) {
+        guard()
+        return ai.runTools!(o)
+      },
+    } : {}),
   }
 }
 

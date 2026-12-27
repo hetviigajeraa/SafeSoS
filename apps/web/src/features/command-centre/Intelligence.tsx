@@ -23,9 +23,9 @@ export function Agents() {
   const info = q.data?.items.find((a) => a.name === agent)
   return (
     <div className="pt-2">
-      <PageHead over="Agents" title="Six agents, every run recorded." note={q.data ? (q.data.ai ? `Language model: ${q.data.ai}. When it fails or times out, agents fall back to fixed rules and say so on each run.` : 'No AI key is configured. Agents run on fixed rules and templates, and every run is labelled that way. Add GEMINI_API_KEY to the API server to enable Gemini.') : undefined} />
+      <PageHead over="Agents" title="Seven agents, every run recorded." note={q.data ? (q.data.ai ? `Language model: ${q.data.ai}. When it fails or times out, agents fall back to fixed rules and say so on each run.` : 'No AI key is configured. Agents run on fixed rules and templates, and every run is labelled that way. Add GEMINI_API_KEY to the API server to enable Gemini.') : undefined} />
       <Load q={q} rows={3}>{(d) => (
-        <div role="radiogroup" aria-label="Agent" className="mb-4 grid gap-3 md:grid-cols-3 xl:grid-cols-6">{d.items.map((a) => (
+        <div role="radiogroup" aria-label="Agent" className="mb-4 grid gap-3 md:grid-cols-3 xl:grid-cols-4">{d.items.map((a) => (
           <button key={a.name} type="button" role="radio" aria-checked={a.name === agent} onClick={() => setAgent(a.name)} className={cx('rounded-lg p-4 text-left transition-colors', a.name === agent ? 'bg-ink text-bg' : 'panel hover:bg-raised')}>
             <span className="flex items-center gap-2"><Bot className="size-4" aria-hidden /><span className="flex-1">{a.label}</span>{a.running > 0 && <Dot color="#a5e5b1" pulse />}</span>
             <span className={cx('mt-3 block text-xs', a.name === agent ? 'text-bg/70' : 'text-faint')}><span className="num">{a.runs}</span> runs{a.failed ? `, ${a.failed} failed` : ''}{a.avgMs != null ? `, ${a.avgMs} ms average` : ''}</span>

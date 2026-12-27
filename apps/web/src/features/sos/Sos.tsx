@@ -16,6 +16,7 @@ import { useOverview } from '../../lib/live.ts'
 import { useConnection } from '../citizen/Shell.tsx'
 import { usePlace } from '../citizen/Home.tsx'
 import { createReport } from './queue.ts'
+import { VoiceSos } from './VoiceSos.tsx'
 
 export const CATEGORY_ICON: Record<Category, LucideIcon> = { flood: Waves, trapped: PersonStanding, medical: HeartPulse, fire: Flame, collapse: Building2, landslide: Mountain, electrical: Zap, road_blocked: Ban, other: CircleHelp }
 const Form = SosInput.omit({ idempotencyKey: true, createdOnDeviceAt: true, queuedOffline: true })
@@ -47,6 +48,20 @@ export function Sos() {
   return (
     <form noValidate onSubmit={send} className="mx-auto grid max-w-5xl gap-4 pt-2 lg:grid-cols-[minmax(0,1fr)_380px]">
       <div className="lg:col-span-2 flex flex-wrap items-end justify-between gap-4"><h1 className="headline text-[34px] sm:text-[44px]">{t('sendSos')}.</h1><a href="tel:112" className="inline-flex h-10 items-center gap-2 rounded-md bg-critical/15 px-4 text-[#f7b0ab] hover:bg-critical/25"><Phone className="size-4" aria-hidden />{t('call112')}</a></div>
+      <div className="lg:col-span-2">
+        <VoiceSos
+          location={at ?? null}
+          locationLabel={place?.label ?? null}
+          accuracyM={accuracy}
+          practice={!!watch('practice')}
+          onExtracted={(v) => {
+            setValue('category', v.category, { shouldValidate: true })
+            setValue('peopleCount', v.peopleCount)
+            setValue('medicalNeed', v.medicalNeed)
+            setValue('description', v.description)
+          }}
+        />
+      </div>
       <div className="grid content-start gap-4">
         <Panel>
           <Controller control={control} name="category" render={({ field }) => (

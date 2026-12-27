@@ -37,3 +37,8 @@ playwright-report
 # Local editor settings
 .claude
 .vercel
+.wrangler
+cloudflare/site/dist
+
+.vercel
+.env*

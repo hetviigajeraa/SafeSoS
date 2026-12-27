@@ -37,8 +37,8 @@ export function Overview() {
       <div className="grid grid-cols-[minmax(0,1fr)] gap-4 xl:grid-cols-[minmax(0,1fr)_400px]">
         <div className="grid grid-cols-[minmax(0,1fr)] content-start gap-4">
           <motion.div variants={rise} className="relative h-[440px] overflow-hidden rounded-lg">
-            <OpsMap label="Operating area: incidents, report groups, hazards, shelters and responders" className="absolute inset-0" zoom={13.5} zones={o.data?.zones} hazards={o.data?.hazards} incidents={open.data?.items} clusters={clusters.data?.items} shelters={shelters.data?.items} responders={responders.data?.items} onSelect={(s) => s.kind === 'incident' && setPick(s.id)} />
-            <div className="pointer-events-none absolute top-3 left-3 z-(--z-map-ui) rounded-md bg-bg/85 p-3 backdrop-blur"><Legend /></div>
+            <OpsMap label="Operating area: incidents, report groups, hazards, shelters and responders" className="absolute inset-0" zoom={13.5} places zones={o.data?.zones} hazards={o.data?.hazards} incidents={open.data?.items} clusters={clusters.data?.items} shelters={shelters.data?.items} responders={responders.data?.items} onSelect={(s) => s.kind === 'incident' && setPick(s.id)} />
+            <div className="pointer-events-none absolute top-3 left-3 z-(--z-map-ui) rounded-md bg-bg/85 p-3 backdrop-blur"><Legend places /></div>
             <Link to="/command/map" className="absolute top-3 right-3 z-(--z-map-ui) inline-flex h-8 items-center gap-1.5 rounded-md bg-bg/85 px-3 text-[13px] backdrop-blur hover:bg-bg">Full map<ArrowUpRight className="size-3.5" aria-hidden /></Link>
           </motion.div>
 

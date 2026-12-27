@@ -71,7 +71,7 @@ export const triageAgent: AgentDef<z.ZodObject<{ incidentId: z.ZodUUID }>, typeo
     const [responder] = await run.tool('retrieve_responder_availability', () => s.db.query(`select r.id, r.name, r.role, t.name team, st_distance(l.location, i.location)::int "distanceM" from responders r
       join response_teams t on t.id=r.team_id join incidents i on i.id=$1
       join lateral (select location from responder_locations where responder_id=r.id order by recorded_at desc limit 1) l on true
-      where r.availability='available' and t.kind = any($2::text[])
+      where r.availability='available' and t.kind = any($2::text[]) and st_dwithin(l.location, i.location, 100000)
         and not exists (select 1 from approval_requests a where a.status='pending' and a.recommendation->>'responderId' = r.id::text)
       order by st_distance(l.location, i.location) + 2500 * (array_position($2::text[], t.kind) - 1) limit 1`, [incidentId, TEAM_FOR[category]]), (r) => r[0] ? `${r[0].team}, ${(r[0].distanceM / 1000).toFixed(1)} km` : 'none free')   // the first team type fits best; others must be 2.5 km closer to win
     const [history] = await run.tool('search_incident_history', () => s.db.query<{ n: number }>(`select count(*)::int n from incidents where id <> $1 and is_simulated=$2 and category=$3 and created_at > now() - interval '30 days' and st_dwithin(location, (select location from incidents where id=$1), 1000)`, [incidentId, i.isSimulated, category]), (r) => `${r[0]?.n ?? 0} similar in 30 days`)
@@ -79,7 +79,7 @@ export const triageAgent: AgentDef<z.ZodObject<{ incidentId: z.ZodUUID }>, typeo
     if (urgent && !duplicate) {
       run.awaitApproval(await run.tool('request_approval', () => openApproval(s, { kind: 'responder_assignment', subjectId: incidentId, agent: 'triage', confidence, simulated: i.isSimulated, affectedArea: i.area,
         title: responder ? `Send ${responder.team} to ${i.area}` : `${priority} incident in ${i.area} needs a responder`,
-        reason: responder ? `${responder.name} is a free ${responder.role.toLowerCase()}, ${(responder.distanceM / 1000).toFixed(1)} km away in a straight line.` : 'No matching responder is free. Choose one manually.',
+        reason: responder ? `${responder.name} is a free ${responder.role.toLowerCase()}, ${(responder.distanceM / 1000).toFixed(1)} km away in a straight line.` : 'No matching responder is free within 100 km. Choose one manually or call the local control room.',
         recommendation: { responderId: responder?.id ?? null, responderName: responder?.name ?? null, team: responder?.team ?? null, distanceM: responder?.distanceM ?? null, priority, category },
         evidence: [`Priority ${priority}: ${reason}`, ...(related.length ? [`${related.length} related report${related.length > 1 ? 's' : ''} nearby`] : ['No related reports nearby']), ...(history?.n ? [`${history.n} similar report${history.n > 1 ? 's' : ''} within 1 km in the last 30 days`] : []), 'Based on an unverified citizen report'] }), (id) => id ? 'responder assignment' : 'already pending'))
     }

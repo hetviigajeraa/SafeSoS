@@ -1,6 +1,6 @@
 import { ApiError, GoogleGenAI } from '@google/genai'
 import { z } from 'zod'
-import { GUARD, type Ai } from './types.ts'
+import { GUARD, type Ai, type AiToolTrace } from './types.ts'
 
 export type GeminiFailure = 'auth' | 'rate_limit' | 'timeout' | 'model' | 'unavailable' | 'bad_request' | 'bad_output' | 'network'
 export class GeminiError extends Error {
@@ -14,7 +14,13 @@ export class GeminiError extends Error {
 
 /** The part of the SDK this file uses, so tests can pass a fake. */
 export interface GeminiModels {
-  generateContent(p: { model: string; contents: unknown; config: Record<string, unknown> }): Promise<{ text?: string; candidates?: { finishReason?: string }[]; promptFeedback?: { blockReason?: string }; usageMetadata?: { totalTokenCount?: number } }>
+  generateContent(p: { model: string; contents: unknown; config: Record<string, unknown> }): Promise<{
+    text?: string
+    functionCalls?: { id?: string; name?: string; args?: Record<string, unknown> }[]
+    candidates?: { finishReason?: string; content?: { role?: string; parts?: unknown[] } }[]
+    promptFeedback?: { blockReason?: string }
+    usageMetadata?: { totalTokenCount?: number }
+  }>
 }
 export interface GeminiOptions { apiKey: string; model: string; /** Used when the first model is overloaded, out of quota, too slow or withdrawn. */ fallback?: string; attemptMs?: number; deadlineMs?: number; retries?: number; models?: GeminiModels }
 
@@ -91,6 +97,110 @@ export function createGemini({ apiKey, model, fallback, attemptMs = 15_000, dead
           throw e
         }
       }
+    },
+    async runTools({ system, data, schema, tools, maxSteps = 4, maxTokens = 4000, onTokens, onTool }) {
+      if (Date.now() < pausedUntil) throw new GeminiError('rate_limit', 'Gemini calls are paused after a rate limit', 429, pausedUntil - Date.now())
+      const end = Date.now() + deadlineMs
+      let use = second && Date.now() < avoidUntil ? second : model
+      const callOnce = async (contents: unknown, config: Record<string, unknown>) => {
+        let switched = false
+        for (let attempt = 0; ; attempt++) {
+          try {
+            const ms = Math.min(attemptMs, Math.max(1000, end - Date.now()))
+            let timer: NodeJS.Timeout | undefined
+            const r = await Promise.race([
+              api.generateContent({ model: use, contents, config: { ...config, abortSignal: AbortSignal.timeout(ms) } }),
+              new Promise<never>((_r, rej) => { timer = setTimeout(() => rej(new GeminiError('timeout', 'Gemini did not answer in time')), ms) }),
+            ]).finally(() => clearTimeout(timer))
+            onTokens?.(r.usageMetadata?.totalTokenCount ?? 0)
+            return r
+          } catch (raw) {
+            const e = toGeminiError(raw, apiKey)
+            if (second && !switched && ['rate_limit', 'unavailable', 'timeout', 'model'].includes(e.kind) && Date.now() + 1000 < end) {
+              avoidUntil = use === model ? Date.now() + 60_000 : 0
+              use = use === model ? second : model; switched = true; continue
+            }
+            const wait = e.retryAfterMs ?? 500 * 2 ** attempt + Math.random() * 250
+            const canRetry = ['rate_limit', 'unavailable', 'network', 'timeout'].includes(e.kind) && attempt < retries && Date.now() + wait + 1000 < end
+            if (canRetry) { await sleep(wait); continue }
+            if (e.kind === 'rate_limit') pausedUntil = Date.now() + Math.min(e.retryAfterMs ?? 30_000, 300_000)
+            throw e
+          }
+        }
+      }
+
+      const byName = new Map(tools.map((t) => [t.name, t]))
+      const functionDeclarations = tools.map((t) => {
+        const { $schema: _, ...parametersJsonSchema } = z.toJSONSchema(t.parameters) as Record<string, unknown>
+        return { name: t.name, description: t.description, parametersJsonSchema }
+      })
+      const contents: { role: string; parts: unknown[] }[] = [{ role: 'user', parts: [{ text: JSON.stringify(data) }] }]
+      const toolCalls: AiToolTrace[] = []
+      let stepsUsed = 0
+
+      // Phase 1: Bounded multi-step tool-calling loop (OBSERVE -> REASON -> SELECT TOOL -> EXECUTE)
+      for (let step = 0; step < maxSteps && Date.now() + 2500 < end; step++) {
+        stepsUsed++
+        const r = await callOnce(contents, {
+          systemInstruction: `${system}\n\nYou have access to backend tools. Call only the tools relevant to this emergency to gather facts and coordinate existing SafeSOS agents. When you have enough facts, stop calling tools and summarize your reasoning briefly.\n\n${GUARD}`,
+          tools: functionDeclarations.length ? [{ functionDeclarations }] : undefined,
+          maxOutputTokens: 2048,
+        })
+        const calls = r.functionCalls ?? []
+        if (r.candidates?.[0]?.content) contents.push({ role: r.candidates[0].content.role ?? 'model', parts: r.candidates[0].content.parts ?? [] })
+        else if (r.text) contents.push({ role: 'model', parts: [{ text: r.text }] })
+        if (!calls.length) break
+
+        const responseParts: unknown[] = []
+        for (const c of calls) {
+          const name = c.name ?? ''
+          const def = byName.get(name)
+          const rawArgs = (c.args ?? {}) as Record<string, unknown>
+          if (!def) {
+            const trace: AiToolTrace = { tool: name, args: rawArgs, ok: false, summary: 'Unknown tool' }
+            toolCalls.push(trace); onTool?.(trace)
+            responseParts.push({ functionResponse: { ...(c.id ? { id: c.id } : {}), name, response: { error: `Tool "${name}" is not available.` } } })
+            continue
+          }
+          const parsedArgs = def.parameters.safeParse(rawArgs)
+          if (!parsedArgs.success) {
+            const trace: AiToolTrace = { tool: name, args: rawArgs, ok: false, summary: 'Invalid tool arguments' }
+            toolCalls.push(trace); onTool?.(trace)
+            responseParts.push({ functionResponse: { ...(c.id ? { id: c.id } : {}), name, response: { error: 'Invalid arguments', issues: parsedArgs.error.issues.map((x: { message: string }) => x.message) } } })
+            continue
+          }
+          try {
+            const out = await def.execute(parsedArgs.data)
+            const summary = typeof out === 'object' && out !== null && 'summary' in out ? String((out as { summary: unknown }).summary) : 'ok'
+            const trace: AiToolTrace = { tool: name, args: rawArgs, ok: true, summary }
+            toolCalls.push(trace); onTool?.(trace)
+            responseParts.push({ functionResponse: { ...(c.id ? { id: c.id } : {}), name, response: { output: out } } })
+          } catch (err: any) {
+            const msg = String(err?.message ?? err).slice(0, 200)
+            const trace: AiToolTrace = { tool: name, args: rawArgs, ok: false, summary: msg }
+            toolCalls.push(trace); onTool?.(trace)
+            responseParts.push({ functionResponse: { ...(c.id ? { id: c.id } : {}), name, response: { error: msg } } })
+          }
+        }
+        contents.push({ role: 'user', parts: responseParts })
+      }
+
+      // Phase 2: Final schema-validated structured synthesis (EVALUATE -> REPORT)
+      const { $schema: _, ...jsonSchema } = z.toJSONSchema(schema) as Record<string, unknown>
+      contents.push({ role: 'user', parts: [{ text: 'Now evaluate everything observed and all tool outputs above, and return the final structured JSON response matching the schema.' }] })
+      const finalRes = await callOnce(contents, {
+        systemInstruction: `${system}\n\n${GUARD}`,
+        responseMimeType: 'application/json',
+        responseJsonSchema: jsonSchema,
+        maxOutputTokens: Math.max(maxTokens, 8192),
+      })
+      const finish = finalRes.candidates?.[0]?.finishReason
+      if (!finalRes.text || (finish && finish !== 'STOP')) throw new GeminiError('bad_output', `Gemini returned no usable output (${finalRes.promptFeedback?.blockReason ?? finish ?? 'empty'})`)
+      let json: unknown
+      try { json = JSON.parse(finalRes.text) } catch { throw new GeminiError('bad_output', 'Gemini returned invalid JSON') }
+      const parsed = schema.safeParse(json)
+      if (!parsed.success) throw new GeminiError('bad_output', 'Gemini output did not match the schema')
+      return { output: parsed.data as z.output<typeof schema>, toolCalls, stepsUsed }
     },
   }
 }
