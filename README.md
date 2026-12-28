@@ -1,5 +1,7 @@
 # SafeSOS
 
+[![checks](https://github.com/hetviigajeraa/SafeSoS/actions/workflows/checks.yml/badge.svg)](https://github.com/hetviigajeraa/SafeSoS/actions/workflows/checks.yml)
+
 An AI-assisted emergency platform for floods and other disasters. A citizen asks for help, agents assess the report and propose a response, an officer decides, and a responder is sent.
 
 [Live site](https://safesos.pages.dev/)
